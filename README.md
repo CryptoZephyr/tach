@@ -18,7 +18,7 @@ AI answer quality is not guaranteed. Timing and fields are.
 ## Repo layout
 
 - `contracts/`: Foundry project. `CallGuarantee.sol` is the core escrow, bond and settlement contract.
-- `BUILD.md`: full task list and build plan.
+- Build plan and tasks: kept in the Notion hub.
 - `docs/`: design notes.
 
 Gateway, seller services, owner app and provider portal land here as they are built.
