@@ -18,7 +18,8 @@ AI answer quality is not guaranteed. Timing and fields are.
 ## Repo layout
 
 - `contracts/`: Foundry project. `CallGuarantee.sol` is the core escrow, bond and settlement contract.
-- `docs/`: plan and design notes.
+- `BUILD.md`: full task list and build plan.
+- `docs/`: design notes.
 
 Gateway, seller services, owner app and provider portal land here as they are built.
 
