@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {MerkleProof} from "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
+
+interface IERC3009Receive {
+    function receiveWithAuthorization(
+        address from,
+        address to,
+        uint256 value,
+        uint256 validAfter,
+        uint256 validBefore,
+        bytes32 nonce,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external;
+}
+
+/// @title CallGuarantee: pay on verified delivery, or get the price back plus compensation.
+/// @notice An agent buys one guaranteed call from a seller by signing an EIP-3009 authorization (no gas). The price is
+///         held here, not paid to the seller. The gateway in the request path stamps request batches and, only after
+///         its checks pass (the response has every field the listing promised, and for checkable data it matches the
+///         chain), delivery batches. Both are timed by the block that included them.
+///         - Seller gets paid only by proving: request stamped at bR (no later than the ticket's expiry) and a passing
+///           delivery stamped at bD <= bR + promiseBlocks. Anyone (the seller's bot) can trigger it.
+///         - Otherwise, after the collection window, anyone triggers the refund: the price back from escrow plus
+///           compensation from the seller's bond. That covers late, missing, malformed or wrong answers, and calls
+///           whose request was never stamped (gateway down): the default outcome is the buyer's money back.
+///         There are no claims, disputes or arbiters: the seller carries the burden of proof.
+/// @dev The gateway is a witness (it can't move money). What "passing" means is the gateway's check.
+contract CallGuarantee is ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    struct Ticket {
+        address agent;
+        uint96 price; // held in escrow
+        uint96 compensation; // reserved from the bond
+        uint64 expiresAt; // last block the request may be stamped
+        uint8 state; // 1 open, 2 paid to seller, 3 refunded
+    }
+
+    IERC20 public immutable token;
+    address public immutable seller;
+    address public immutable gateway;
+    uint64 public immutable promiseBlocks;
+    uint64 public immutable ticketLifetime;
+    uint64 public immutable collectWindow;
+    uint96 public immutable price;
+    uint16 public immutable compensationBps; // 10000 = compensation equal to the price
+
+    uint256 public bond;
+    uint256 public committed; // compensation reserved for open tickets
+    uint256 public delivered;
+    uint256 public refunded;
+    mapping(bytes32 => Ticket) public tickets;
+    mapping(bytes32 => uint64) public requestRootAt;
+    mapping(bytes32 => uint64) public deliveryRootAt;
+
+    event Bought(bytes32 indexed ticketId, address indexed agent, uint256 price, uint64 expiresAt);
+    event Anchored(bool indexed delivery, bytes32 indexed root, uint64 blockNumber);
+    event Collected(bytes32 indexed ticketId, uint64 requestBlock, uint64 deliveryBlock);
+    event Refunded(bytes32 indexed ticketId, address indexed agent, uint256 price, uint256 compensation);
+
+    error NotSeller();
+    error NotGateway();
+    error TicketExists();
+    error BadState(uint8 state);
+    error BondCannotCover(uint256 free, uint256 needed);
+    error AlreadyAnchored();
+    error RootNotAnchored();
+    error NotInRoot();
+    error RequestAfterExpiry();
+    error DeliveredTooLate(uint64 requestBlock, uint64 deliveryBlock);
+    error CollectWindowClosed();
+    error StillCollectable(uint64 until);
+
+    constructor(
+        IERC20 token_,
+        address seller_,
+        address gateway_,
+        uint64 promiseBlocks_,
+        uint64 ticketLifetime_,
+        uint64 collectWindow_,
+        uint96 price_,
+        uint16 compensationBps_
+    ) {
+        token = token_;
+        seller = seller_;
+        gateway = gateway_;
+        promiseBlocks = promiseBlocks_;
+        ticketLifetime = ticketLifetime_;
+        collectWindow = collectWindow_;
+        price = price_;
+        compensationBps = compensationBps_;
+    }
+
+    // ------------------------------------------------------------------ bond
+
+    function addBond(uint256 amount) external {
+        token.safeTransferFrom(msg.sender, address(this), amount);
+        bond += amount;
+    }
+
+    function freeBond() public view returns (uint256) {
+        return bond - committed;
+    }
+
+    function withdrawBond(uint256 amount) external nonReentrant {
+        if (msg.sender != seller) revert NotSeller();
+        if (freeBond() < amount) revert BondCannotCover(freeBond(), amount);
+        bond -= amount;
+        token.safeTransfer(seller, amount);
+    }
+
+    // ------------------------------------------------------------------ buying (gasless for the agent)
+
+    function purchaseNonce(bytes32 ticketId) public view returns (bytes32) {
+        return keccak256(abi.encode(address(this), ticketId));
+    }
+
+    function buy(bytes32 ticketId, address agent, uint256 validAfter, uint256 validBefore, uint8 v, bytes32 r, bytes32 s)
+        external
+        nonReentrant
+    {
+        if (tickets[ticketId].agent != address(0)) revert TicketExists();
+        uint96 comp = uint96((uint256(price) * compensationBps) / 10_000);
+        if (freeBond() < comp) revert BondCannotCover(freeBond(), comp);
+        IERC3009Receive(address(token)).receiveWithAuthorization(
+            agent, address(this), price, validAfter, validBefore, purchaseNonce(ticketId), v, r, s
+        );
+        committed += comp;
+        uint64 exp = uint64(block.number) + ticketLifetime;
+        tickets[ticketId] = Ticket(agent, price, comp, exp, 1);
+        emit Bought(ticketId, agent, price, exp);
+    }
+
+    // ------------------------------------------------------------------ stamps (only the gateway)
+
+    function anchorRequests(bytes32 root) external {
+        _anchor(root, requestRootAt, false);
+    }
+
+    /// @notice Only deliveries that passed the gateway's checks are stamped here.
+    function anchorDeliveries(bytes32 root) external {
+        _anchor(root, deliveryRootAt, true);
+    }
+
+    function _anchor(bytes32 root, mapping(bytes32 => uint64) storage at, bool isDelivery) internal {
+        if (msg.sender != gateway) revert NotGateway();
+        if (at[root] != 0) revert AlreadyAnchored();
+        at[root] = uint64(block.number);
+        emit Anchored(isDelivery, root, uint64(block.number));
+    }
+
+    function requestLeaf(bytes32 ticketId, bytes32 requestHash) public pure returns (bytes32) {
+        return keccak256(bytes.concat(keccak256(abi.encode(ticketId, requestHash))));
+    }
+
+    function deliveryLeaf(bytes32 ticketId, bytes32 requestHash, bytes32 responseHash) public pure returns (bytes32) {
+        return keccak256(bytes.concat(keccak256(abi.encode(ticketId, requestHash, responseHash))));
+    }
+
+    // ------------------------------------------------------------------ settlement
+
+    struct DeliveryProof {
+        bytes32 requestHash;
+        bytes32 responseHash;
+        bytes32 requestRoot;
+        bytes32[] requestProof;
+        bytes32 deliveryRoot;
+        bytes32[] deliveryProof;
+    }
+
+    /// @notice The seller is paid only with proof of an in-time, check-passing delivery.
+    function collect(bytes32 ticketId, DeliveryProof calldata p) external nonReentrant {
+        Ticket storage t = tickets[ticketId];
+        if (t.state != 1) revert BadState(t.state);
+        if (block.number > t.expiresAt + promiseBlocks + collectWindow) revert CollectWindowClosed();
+        (uint64 bR, uint64 bD) = _verify(ticketId, t.expiresAt, p);
+        t.state = 2;
+        committed -= t.compensation;
+        delivered += 1;
+        token.safeTransfer(seller, t.price);
+        emit Collected(ticketId, bR, bD);
+    }
+
+    function _verify(bytes32 ticketId, uint64 expiresAt, DeliveryProof calldata p) internal view returns (uint64 bR, uint64 bD) {
+        bR = requestRootAt[p.requestRoot];
+        bD = deliveryRootAt[p.deliveryRoot];
+        if (bR == 0 || bD == 0) revert RootNotAnchored();
+        if (bR > expiresAt) revert RequestAfterExpiry();
+        if (!MerkleProof.verifyCalldata(p.requestProof, p.requestRoot, requestLeaf(ticketId, p.requestHash))) revert NotInRoot();
+        if (!MerkleProof.verifyCalldata(p.deliveryProof, p.deliveryRoot, deliveryLeaf(ticketId, p.requestHash, p.responseHash))) {
+            revert NotInRoot();
+        }
+        if (bD > bR + promiseBlocks) revert DeliveredTooLate(bR, bD);
+    }
+
+    /// @notice Default outcome: nobody proved a delivery in time, so the agent gets the price back plus compensation.
+    function refund(bytes32 ticketId) external nonReentrant {
+        Ticket storage t = tickets[ticketId];
+        if (t.state != 1) revert BadState(t.state);
+        uint64 until = t.expiresAt + promiseBlocks + collectWindow;
+        if (block.number <= until) revert StillCollectable(until);
+        t.state = 3;
+        committed -= t.compensation;
+        bond -= t.compensation;
+        refunded += 1;
+        token.safeTransfer(t.agent, uint256(t.price) + t.compensation);
+        emit Refunded(ticketId, t.agent, t.price, t.compensation);
+    }
+
+    function settlesAt(bytes32 ticketId) external view returns (uint64) {
+        return tickets[ticketId].expiresAt + promiseBlocks + collectWindow;
+    }
+}
