@@ -38,7 +38,8 @@ contract CallGuaranteeTest is Test {
 
     function _buy(bytes32 id) internal {
         bytes32 nonce = cg.purchaseNonce(id);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(agentKey, keccak256(abi.encode(agent, address(cg), uint256(PRICE), nonce)));
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(agentKey, keccak256(abi.encode(agent, address(cg), uint256(PRICE), nonce)));
         cg.buy(id, agent, 0, type(uint256).max, v, r, s);
     }
 
@@ -77,9 +78,17 @@ contract CallGuaranteeTest is Test {
         bytes32 rr = _stampRequest(T1);
         vm.roll(block.number + PROMISE + 2);
         bytes32 dr = _stampDelivery(T1);
-        vm.expectRevert(abi.encodeWithSelector(CallGuarantee.DeliveredTooLate.selector, uint64(1000), uint64(1000 + PROMISE + 2)));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CallGuarantee.DeliveredTooLate.selector, uint64(1000), uint64(1000 + PROMISE + 2)
+            )
+        );
         cg.collect(T1, _p(rr, dr));
-        vm.expectRevert(abi.encodeWithSelector(CallGuarantee.StillCollectable.selector, uint64(1000 + LIFE + PROMISE + WINDOW)));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CallGuarantee.StillCollectable.selector, uint64(1000 + LIFE + PROMISE + WINDOW)
+            )
+        );
         cg.refund(T1);
         vm.roll(1000 + LIFE + PROMISE + WINDOW + 1);
         cg.refund(T1);
@@ -119,7 +128,8 @@ contract CallGuaranteeTest is Test {
         _buy(T1);
         _buy(T2);
         bytes32 nonce = cg.purchaseNonce(keccak256("t3"));
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(agentKey, keccak256(abi.encode(agent, address(cg), uint256(PRICE), nonce)));
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(agentKey, keccak256(abi.encode(agent, address(cg), uint256(PRICE), nonce)));
         vm.expectRevert(abi.encodeWithSelector(CallGuarantee.BondCannotCover.selector, 0, uint256(PRICE)));
         cg.buy(keccak256("t3"), agent, 0, type(uint256).max, v, r, s);
         vm.prank(seller);
@@ -136,5 +146,91 @@ contract CallGuaranteeTest is Test {
         vm.prank(gateway);
         vm.expectRevert(CallGuarantee.AlreadyAnchored.selector);
         cg.anchorDeliveries(keccak256("y"));
+    }
+
+    function _pair(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        return a < b ? keccak256(bytes.concat(a, b)) : keccak256(bytes.concat(b, a));
+    }
+
+    function test_deliveryBeforeRequest_cannotBeCollected() public {
+        _buy(T1);
+        bytes32 dr = _stampDelivery(T1);
+        vm.roll(block.number + 4);
+        bytes32 rr = _stampRequest(T1);
+        vm.expectRevert(
+            abi.encodeWithSelector(CallGuarantee.DeliveryBeforeRequest.selector, uint64(1004), uint64(1000))
+        );
+        cg.collect(T1, _p(rr, dr));
+    }
+
+    function test_gatewayRotation_andPause_keepRefundOpen() public {
+        address newGateway = makeAddr("gateway2");
+        vm.prank(agent);
+        vm.expectRevert(CallGuarantee.NotSeller.selector);
+        cg.setGateway(newGateway);
+        vm.prank(agent);
+        vm.expectRevert(CallGuarantee.NotSeller.selector);
+        cg.setPaused(true);
+
+        _buy(T1);
+        vm.prank(seller);
+        cg.setGateway(newGateway);
+        bytes32 rr = cg.requestLeaf(T1, REQ);
+        vm.prank(gateway);
+        vm.expectRevert(CallGuarantee.NotGateway.selector);
+        cg.anchorRequests(rr);
+
+        bytes32 dr = cg.deliveryLeaf(T1, REQ, RESP);
+        vm.prank(newGateway);
+        cg.anchorRequests(rr);
+        vm.prank(newGateway);
+        cg.anchorDeliveries(dr);
+
+        vm.prank(seller);
+        cg.setPaused(true);
+        vm.expectRevert(CallGuarantee.Paused.selector);
+        cg.collect(T1, _p(rr, dr));
+        bytes32 nonce = cg.purchaseNonce(T2);
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(agentKey, keccak256(abi.encode(agent, address(cg), uint256(PRICE), nonce)));
+        vm.expectRevert(CallGuarantee.Paused.selector);
+        cg.buy(T2, agent, 0, type(uint256).max, v, r, s);
+
+        vm.roll(1000 + LIFE + PROMISE + WINDOW + 1);
+        cg.refund(T1);
+        assertEq(usd.balanceOf(agent), 10e6 + PRICE);
+    }
+
+    function test_batchedMerkleProofs_collect() public {
+        bytes32 r1 = cg.requestLeaf(T1, REQ);
+        bytes32 r2 = cg.requestLeaf(T2, REQ);
+        bytes32 requestRoot = _pair(r1, r2);
+        bytes32[] memory requestProof = new bytes32[](1);
+        requestProof[0] = r2;
+
+        bytes32 d1 = cg.deliveryLeaf(T1, REQ, RESP);
+        bytes32 d2 = cg.deliveryLeaf(T2, REQ, RESP);
+        bytes32 deliveryRoot = _pair(d1, d2);
+        bytes32[] memory deliveryProof = new bytes32[](1);
+        deliveryProof[0] = d2;
+
+        _buy(T1);
+        _buy(T2);
+        vm.prank(gateway);
+        cg.anchorRequests(requestRoot);
+        vm.roll(block.number + 3);
+        vm.prank(gateway);
+        cg.anchorDeliveries(deliveryRoot);
+
+        CallGuarantee.DeliveryProof memory bad =
+            CallGuarantee.DeliveryProof(REQ, RESP, requestRoot, requestProof, deliveryRoot, new bytes32[](0));
+        vm.expectRevert(CallGuarantee.NotInRoot.selector);
+        cg.collect(T2, bad);
+
+        CallGuarantee.DeliveryProof memory good =
+            CallGuarantee.DeliveryProof(REQ, RESP, requestRoot, requestProof, deliveryRoot, deliveryProof);
+        cg.collect(T1, good);
+        assertEq(usd.balanceOf(seller), 8e6 + PRICE);
+        assertEq(cg.committed(), PRICE);
     }
 }

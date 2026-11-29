@@ -32,6 +32,8 @@ interface IERC3009Receive {
 ///           whose request was never stamped (gateway down): the default outcome is the buyer's money back.
 ///         There are no claims, disputes or arbiters: the seller carries the burden of proof.
 /// @dev The gateway is a witness (it can't move money). What "passing" means is the gateway's check.
+///      The seller can rotate the gateway and pause new buys, stamps and collects if a key is lost or
+///      compromised. Refunds always stay open so a pause can never trap an agent's money.
 contract CallGuarantee is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -45,7 +47,8 @@ contract CallGuarantee is ReentrancyGuard {
 
     IERC20 public immutable token;
     address public immutable seller;
-    address public immutable gateway;
+    address public gateway;
+    bool public paused;
     uint64 public immutable promiseBlocks;
     uint64 public immutable ticketLifetime;
     uint64 public immutable collectWindow;
@@ -64,9 +67,13 @@ contract CallGuarantee is ReentrancyGuard {
     event Anchored(bool indexed delivery, bytes32 indexed root, uint64 blockNumber);
     event Collected(bytes32 indexed ticketId, uint64 requestBlock, uint64 deliveryBlock);
     event Refunded(bytes32 indexed ticketId, address indexed agent, uint256 price, uint256 compensation);
+    event GatewayChanged(address indexed oldGateway, address indexed newGateway);
+    event PausedSet(bool paused);
 
     error NotSeller();
     error NotGateway();
+    error BadGateway();
+    error Paused();
     error TicketExists();
     error BadState(uint8 state);
     error BondCannotCover(uint256 free, uint256 needed);
@@ -75,8 +82,19 @@ contract CallGuarantee is ReentrancyGuard {
     error NotInRoot();
     error RequestAfterExpiry();
     error DeliveredTooLate(uint64 requestBlock, uint64 deliveryBlock);
+    error DeliveryBeforeRequest(uint64 requestBlock, uint64 deliveryBlock);
     error CollectWindowClosed();
     error StillCollectable(uint64 until);
+
+    modifier onlySeller() {
+        if (msg.sender != seller) revert NotSeller();
+        _;
+    }
+
+    modifier whenNotPaused() {
+        if (paused) revert Paused();
+        _;
+    }
 
     constructor(
         IERC20 token_,
@@ -98,6 +116,20 @@ contract CallGuarantee is ReentrancyGuard {
         compensationBps = compensationBps_;
     }
 
+    /// @notice Rotate the witness key. Only the seller can do it; an event makes the change visible.
+    function setGateway(address newGateway) external onlySeller {
+        if (newGateway == address(0)) revert BadGateway();
+        address oldGateway = gateway;
+        gateway = newGateway;
+        emit GatewayChanged(oldGateway, newGateway);
+    }
+
+    /// @notice Pause new buys, stamps and collects. Refunds and bond withdrawals stay open.
+    function setPaused(bool value) external onlySeller {
+        paused = value;
+        emit PausedSet(value);
+    }
+
     // ------------------------------------------------------------------ bond
 
     function addBond(uint256 amount) external {
@@ -109,8 +141,7 @@ contract CallGuarantee is ReentrancyGuard {
         return bond - committed;
     }
 
-    function withdrawBond(uint256 amount) external nonReentrant {
-        if (msg.sender != seller) revert NotSeller();
+    function withdrawBond(uint256 amount) external nonReentrant onlySeller {
         if (freeBond() < amount) revert BondCannotCover(freeBond(), amount);
         bond -= amount;
         token.safeTransfer(seller, amount);
@@ -122,16 +153,22 @@ contract CallGuarantee is ReentrancyGuard {
         return keccak256(abi.encode(address(this), ticketId));
     }
 
-    function buy(bytes32 ticketId, address agent, uint256 validAfter, uint256 validBefore, uint8 v, bytes32 r, bytes32 s)
-        external
-        nonReentrant
-    {
+    function buy(
+        bytes32 ticketId,
+        address agent,
+        uint256 validAfter,
+        uint256 validBefore,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant whenNotPaused {
         if (tickets[ticketId].agent != address(0)) revert TicketExists();
         uint96 comp = uint96((uint256(price) * compensationBps) / 10_000);
         if (freeBond() < comp) revert BondCannotCover(freeBond(), comp);
-        IERC3009Receive(address(token)).receiveWithAuthorization(
-            agent, address(this), price, validAfter, validBefore, purchaseNonce(ticketId), v, r, s
-        );
+        IERC3009Receive(address(token))
+            .receiveWithAuthorization(
+                agent, address(this), price, validAfter, validBefore, purchaseNonce(ticketId), v, r, s
+            );
         committed += comp;
         uint64 exp = uint64(block.number) + ticketLifetime;
         tickets[ticketId] = Ticket(agent, price, comp, exp, 1);
@@ -140,12 +177,12 @@ contract CallGuarantee is ReentrancyGuard {
 
     // ------------------------------------------------------------------ stamps (only the gateway)
 
-    function anchorRequests(bytes32 root) external {
+    function anchorRequests(bytes32 root) external whenNotPaused {
         _anchor(root, requestRootAt, false);
     }
 
     /// @notice Only deliveries that passed the gateway's checks are stamped here.
-    function anchorDeliveries(bytes32 root) external {
+    function anchorDeliveries(bytes32 root) external whenNotPaused {
         _anchor(root, deliveryRootAt, true);
     }
 
@@ -160,7 +197,11 @@ contract CallGuarantee is ReentrancyGuard {
         return keccak256(bytes.concat(keccak256(abi.encode(ticketId, requestHash))));
     }
 
-    function deliveryLeaf(bytes32 ticketId, bytes32 requestHash, bytes32 responseHash) public pure returns (bytes32) {
+    function deliveryLeaf(bytes32 ticketId, bytes32 requestHash, bytes32 responseHash)
+        public
+        pure
+        returns (bytes32)
+    {
         return keccak256(bytes.concat(keccak256(abi.encode(ticketId, requestHash, responseHash))));
     }
 
@@ -176,7 +217,7 @@ contract CallGuarantee is ReentrancyGuard {
     }
 
     /// @notice The seller is paid only with proof of an in-time, check-passing delivery.
-    function collect(bytes32 ticketId, DeliveryProof calldata p) external nonReentrant {
+    function collect(bytes32 ticketId, DeliveryProof calldata p) external nonReentrant whenNotPaused {
         Ticket storage t = tickets[ticketId];
         if (t.state != 1) revert BadState(t.state);
         if (block.number > t.expiresAt + promiseBlocks + collectWindow) revert CollectWindowClosed();
@@ -188,13 +229,20 @@ contract CallGuarantee is ReentrancyGuard {
         emit Collected(ticketId, bR, bD);
     }
 
-    function _verify(bytes32 ticketId, uint64 expiresAt, DeliveryProof calldata p) internal view returns (uint64 bR, uint64 bD) {
+    function _verify(bytes32 ticketId, uint64 expiresAt, DeliveryProof calldata p)
+        internal
+        view
+        returns (uint64 bR, uint64 bD)
+    {
         bR = requestRootAt[p.requestRoot];
         bD = deliveryRootAt[p.deliveryRoot];
         if (bR == 0 || bD == 0) revert RootNotAnchored();
+        if (bD < bR) revert DeliveryBeforeRequest(bR, bD);
         if (bR > expiresAt) revert RequestAfterExpiry();
         if (!MerkleProof.verifyCalldata(p.requestProof, p.requestRoot, requestLeaf(ticketId, p.requestHash))) revert NotInRoot();
-        if (!MerkleProof.verifyCalldata(p.deliveryProof, p.deliveryRoot, deliveryLeaf(ticketId, p.requestHash, p.responseHash))) {
+        if (!MerkleProof.verifyCalldata(
+                p.deliveryProof, p.deliveryRoot, deliveryLeaf(ticketId, p.requestHash, p.responseHash)
+            )) {
             revert NotInRoot();
         }
         if (bD > bR + promiseBlocks) revert DeliveredTooLate(bR, bD);
