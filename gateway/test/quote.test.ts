@@ -4,19 +4,37 @@ import type { Address, Hex } from "viem";
 import { createApp } from "../src/app.ts";
 import type { ListingRegistry } from "../src/listings.ts";
 import { buildQuote, purchaseNonce, validateInput, type ListingTerms } from "../src/quote.ts";
+import { Store } from "../src/store.ts";
 
 const LISTING = "0x8D76D57D227FAC7d7EcB3a9C7d7B4d9c8e985f31" as Address;
 const AGENT = "0xeFb2d8441a01Ff1260879adf125aBda30F85f9e5" as Address;
 const TOKEN = "0x456569838f1d43009A91ebA4263147Afd7233483" as Address;
 const CHAIN = { chainId: 44005, token: TOKEN, tokenName: "tUSD8", tokenVersion: "2" };
-const ATLAS = { id: "atlas", address: LISTING, description: "t", inputRules: [{ field: "txHash", kind: "txHash" as const }] };
-const LUMEN = { id: "lumen", address: LISTING, description: "t", inputRules: [{ field: "prompt", kind: "text" as const, maxLength: 20 }] };
+const ATLAS = {
+  id: "atlas",
+  address: LISTING,
+  description: "t",
+  inputRules: [{ field: "txHash", kind: "txHash" as const }],
+  responseFields: ["hash"],
+  sellerUrl: "http://unused",
+  sellerTimeoutMs: 1000,
+};
+const LUMEN = {
+  id: "lumen",
+  address: LISTING,
+  description: "t",
+  inputRules: [{ field: "prompt", kind: "text" as const, maxLength: 20 }],
+  responseFields: ["reply"],
+  sellerUrl: "http://unused",
+  sellerTimeoutMs: 1000,
+};
 const REGISTRY: ListingRegistry = { atlas: ATLAS, lumen: LUMEN };
 const TERMS: ListingTerms = { price: 1_000_000n, promiseBlocks: 20n, ticketLifetime: 60n, paused: false };
 const TX = "0x" + "ab".repeat(32);
 
 function app(overrides: Partial<{ terms: ListingTerms; fail: boolean }> = {}) {
   return createApp({
+    store: new Store(":memory:"),
     registry: REGISTRY,
     chain: CHAIN,
     now: () => 1_000,

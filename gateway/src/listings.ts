@@ -10,6 +10,10 @@ export type ListingSpec = {
   address: Address; // CallGuarantee contract for this listing
   description: string;
   inputRules: InputRule[];
+  responseFields: string[]; // every field the seller answer must carry
+  chainCheck?: "tx"; // the answer is checked against the chain before stamping
+  sellerUrl: string; // where the gateway forwards the request
+  sellerTimeoutMs: number;
 };
 
 export type ListingRegistry = Record<string, ListingSpec>;

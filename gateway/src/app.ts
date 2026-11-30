@@ -1,6 +1,11 @@
-import type { Address } from "viem";
+import { randomBytes } from "node:crypto";
+import type { Address, Hex } from "viem";
+import { getProof, handleCall, stampLog, type CallDeps, type Reply } from "./call.ts";
 import type { ListingRegistry } from "./listings.ts";
+import { requestHash } from "./hashes.ts";
 import { buildQuote, isAgentAddress, validateInput, type ChainContext, type ListingTerms } from "./quote.ts";
+import type { RateLimiter } from "./ratelimit.ts";
+import type { Store } from "./store.ts";
 
 export type TermsReader = (listing: Address) => Promise<ListingTerms>;
 
@@ -8,28 +13,30 @@ export type AppDeps = {
   registry: ListingRegistry;
   chain: ChainContext;
   readTerms: TermsReader;
+  store: Store;
   now?: () => number; // unix seconds
+  limiter?: RateLimiter;
+  call?: Omit<CallDeps, "store" | "registry" | "now">;
 };
-
-export type Reply = { status: number; body: unknown };
 
 /// Pure request handling, so the HTTP layer and the tests share one code path.
 export function createApp(deps: AppDeps) {
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
+  const limited = (key: string): Reply | null =>
+    deps.limiter && !deps.limiter.allow(key) ? { status: 429, body: { error: "rate limit, slow down" } } : null;
 
   return {
     health(): Reply {
-      return {
-        status: 200,
-        body: { ok: true, chainId: deps.chain.chainId, listings: Object.keys(deps.registry) },
-      };
+      return { status: 200, body: { ok: true, chainId: deps.chain.chainId, listings: Object.keys(deps.registry) } };
     },
 
-    async quote(payload: unknown): Promise<Reply> {
+    async quote(payload: unknown, clientKey = "anon"): Promise<Reply> {
       const p = (payload ?? {}) as Record<string, unknown>;
       const spec = typeof p.listing === "string" ? deps.registry[p.listing] : undefined;
       if (!spec) return { status: 404, body: { error: "unknown listing" } };
       if (!isAgentAddress(p.agent)) return { status: 400, body: { error: "agent must be an address" } };
+      const rl = limited(`quote:${clientKey}`) ?? limited(`quote-agent:${String(p.agent).toLowerCase()}`);
+      if (rl) return rl;
 
       const v = validateInput(spec, p.input);
       if (!v.ok) return { status: 400, body: { error: "invalid input", details: v.errors } };
@@ -42,6 +49,7 @@ export function createApp(deps: AppDeps) {
       }
       if (terms.paused) return { status: 409, body: { error: "listing is paused for new buys" } };
 
+      const ticketId = `0x${randomBytes(32).toString("hex")}` as Hex;
       const quote = buildQuote({
         spec,
         input: v.value,
@@ -49,8 +57,42 @@ export function createApp(deps: AppDeps) {
         terms,
         chain: deps.chain,
         now: now(),
+        ticketId,
       });
+      deps.store.db
+        .prepare(
+          `INSERT INTO tickets (ticket_id, listing, listing_address, agent, input_json, request_hash, price, promise_blocks, quote_expires_at, stage, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'quoted', ?)`,
+        )
+        .run(
+          ticketId,
+          spec.id,
+          spec.address,
+          String(p.agent).toLowerCase(),
+          JSON.stringify(v.value),
+          requestHash(spec.id, v.value),
+          quote.price,
+          Number(terms.promiseBlocks),
+          quote.expiresAt,
+          Date.now(),
+        );
       return { status: 200, body: quote };
+    },
+
+    async call(payload: unknown, clientKey = "anon"): Promise<Reply> {
+      const p = (payload ?? {}) as Record<string, unknown>;
+      const rl = limited(`call:${clientKey}`);
+      if (rl) return rl;
+      if (!deps.call) return { status: 503, body: { error: "gateway is not configured to buy calls" } };
+      return handleCall({ ...deps.call, store: deps.store, registry: deps.registry, now }, p);
+    },
+
+    proof(ticketId: string): Reply {
+      return getProof(deps.store, ticketId);
+    },
+
+    stamps(listing?: string): Reply {
+      return stampLog(deps.store, listing);
     },
   };
 }

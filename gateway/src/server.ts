@@ -1,32 +1,44 @@
-import { createServer } from "node:http";
-import { createPublicClient, http, parseAbi, type Address } from "viem";
+import { createServer, type IncomingMessage } from "node:http";
+import type { Address } from "viem";
 import { createApp } from "./app.ts";
+import { makeChainClients, LISTING_ABI } from "./chain.ts";
 import { loadConfig } from "./config.ts";
+import { RateLimiter } from "./ratelimit.ts";
+import { makeRootSigner } from "./signing.ts";
+import { Stamper } from "./stamper.ts";
+import { Store } from "./store.ts";
 import type { ListingTerms } from "./quote.ts";
 
-const LISTING_ABI = parseAbi([
-  "function price() view returns (uint96)",
-  "function promiseBlocks() view returns (uint64)",
-  "function ticketLifetime() view returns (uint64)",
-  "function paused() view returns (bool)",
-]);
-
 const config = loadConfig();
-const client = createPublicClient({ transport: http(config.rpcUrl) });
+if (!config.gatewayKey) throw new Error("GATEWAY_PRIVATE_KEY is required to stamp and relay");
+
+const store = new Store(config.dbPath);
+const chain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: config.gatewayKey });
+const signer = config.mldsaSeed ? makeRootSigner({ gatewayKey: config.gatewayKey, mldsaSeed: config.mldsaSeed }) : undefined;
+const stamper = new Stamper({ store, chain, signRoot: signer?.sign });
+stamper.start(500);
 
 async function readTerms(listing: Address): Promise<ListingTerms> {
+  const c = chain.publicClient;
   const [price, promiseBlocks, ticketLifetime, paused] = await Promise.all([
-    client.readContract({ address: listing, abi: LISTING_ABI, functionName: "price" }),
-    client.readContract({ address: listing, abi: LISTING_ABI, functionName: "promiseBlocks" }),
-    client.readContract({ address: listing, abi: LISTING_ABI, functionName: "ticketLifetime" }),
-    client.readContract({ address: listing, abi: LISTING_ABI, functionName: "paused" }),
+    c.readContract({ address: listing, abi: LISTING_ABI, functionName: "price" }),
+    c.readContract({ address: listing, abi: LISTING_ABI, functionName: "promiseBlocks" }),
+    c.readContract({ address: listing, abi: LISTING_ABI, functionName: "ticketLifetime" }),
+    c.readContract({ address: listing, abi: LISTING_ABI, functionName: "paused" }),
   ]);
   return { price, promiseBlocks, ticketLifetime, paused };
 }
 
-const app = createApp({ registry: config.registry, chain: config.chain, readTerms });
+const app = createApp({
+  registry: config.registry,
+  chain: config.chain,
+  readTerms,
+  store,
+  limiter: new RateLimiter(config.rateLimitPerMinute),
+  call: { chain, stamper },
+});
 
-function readBody(req: import("node:http").IncomingMessage): Promise<unknown> {
+function readBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let data = "";
     req.on("data", (c) => {
@@ -49,19 +61,30 @@ createServer(async (req, res) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
   };
+  const client = req.socket.remoteAddress ?? "anon";
+  const url = new URL(req.url ?? "/", "http://x");
   try {
-    if (req.method === "GET" && req.url === "/health") {
+    if (req.method === "GET" && url.pathname === "/health") {
       const r = app.health();
       return send(r.status, r.body);
     }
-    if (req.method === "POST" && req.url === "/quote") {
+    if (req.method === "GET" && url.pathname.startsWith("/proof/")) {
+      const r = app.proof(url.pathname.slice("/proof/".length));
+      return send(r.status, r.body);
+    }
+    if (req.method === "GET" && url.pathname === "/stamps") {
+      const r = app.stamps(url.searchParams.get("listing") ?? undefined);
+      return send(r.status, r.body);
+    }
+    if (req.method === "POST" && (url.pathname === "/quote" || url.pathname === "/call")) {
       const payload = await readBody(req).catch(() => null);
       if (payload === null) return send(400, { error: "body must be JSON" });
-      const r = await app.quote(payload);
+      const r = url.pathname === "/quote" ? await app.quote(payload, client) : await app.call(payload, client);
       return send(r.status, r.body);
     }
     send(404, { error: "not found" });
   } catch (e) {
+    console.error(e);
     send(500, { error: "internal error" });
   }
 }).listen(config.port, () => {

@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/server.ts",
-    "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "tsx --test test/units.test.ts test/quote.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test:integration": "tsx test/integration.ts"
   },
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
     "viem": "^2.58.8"
   },
   "devDependencies": {

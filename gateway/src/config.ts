@@ -1,4 +1,4 @@
-import type { Address } from "viem";
+import type { Address, Hex } from "viem";
 import type { ListingRegistry } from "./listings.ts";
 import type { ChainContext } from "./quote.ts";
 
@@ -7,6 +7,10 @@ export type Config = {
   rpcUrl: string;
   chain: ChainContext;
   registry: ListingRegistry;
+  gatewayKey: Hex | undefined; // stamps and relays; required to run the stamper, optional for quote-only use
+  dbPath: string;
+  rateLimitPerMinute: number;
+  mldsaSeed: Hex | undefined;
 };
 
 const DEFAULT_TOKEN = "0x456569838f1d43009A91ebA4263147Afd7233483" as Address;
@@ -17,7 +21,8 @@ function addr(name: string, v: string | undefined): Address | undefined {
   return v as Address;
 }
 
-/// Non-secret settings only. The gateway holds no keys: it witnesses requests and deliveries and cannot move money.
+/// The gateway key stamps roots and relays buys and refunds. It cannot move buyer funds, but a dishonest gateway
+/// could stamp a false delivery, so the stamp log is public and the key is held by the platform.
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const registry: ListingRegistry = {};
   const atlas = addr("ATLAS_LISTING", env.ATLAS_LISTING);
@@ -28,6 +33,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       address: atlas,
       description: "Aevum transaction lookup, checked against the chain",
       inputRules: [{ field: "txHash", kind: "txHash" }],
+      responseFields: ["hash", "status", "block", "from", "to"],
+      chainCheck: "tx",
+      sellerUrl: env.ATLAS_SELLER_URL ?? "http://127.0.0.1:8801/answer",
+      sellerTimeoutMs: Number(env.ATLAS_SELLER_TIMEOUT_MS ?? 8000),
     };
   }
   if (lumen) {
@@ -36,6 +45,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       address: lumen,
       description: "Model reply via SERV. Timing and fields are guaranteed, answer quality is not",
       inputRules: [{ field: "prompt", kind: "text", maxLength: 2000 }],
+      responseFields: ["reply"],
+      sellerUrl: env.LUMEN_SELLER_URL ?? "http://127.0.0.1:8802/answer",
+      sellerTimeoutMs: Number(env.LUMEN_SELLER_TIMEOUT_MS ?? 20000),
     };
   }
   return {
@@ -48,5 +60,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       tokenVersion: "2",
     },
     registry,
+    gatewayKey: env.GATEWAY_PRIVATE_KEY ? (env.GATEWAY_PRIVATE_KEY as Hex) : undefined,
+    dbPath: env.DB_PATH ?? "./gateway.db",
+    rateLimitPerMinute: Number(env.RATE_LIMIT_PER_MINUTE ?? 30),
+    mldsaSeed: env.GATEWAY_MLDSA_SEED ? (env.GATEWAY_MLDSA_SEED as Hex) : undefined,
   };
 }
