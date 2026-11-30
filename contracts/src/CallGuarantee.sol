@@ -54,11 +54,15 @@ contract CallGuarantee is ReentrancyGuard {
     uint64 public immutable collectWindow;
     uint96 public immutable price;
     uint16 public immutable compensationBps; // 10000 = compensation equal to the price
+    uint16 public immutable feeBps; // taken from the price on collect only, frozen per listing
+    address public immutable feeRecipient;
+    uint16 public constant MAX_FEE_BPS = 1000; // 10%
 
     uint256 public bond;
     uint256 public committed; // compensation reserved for open tickets
     uint256 public delivered;
     uint256 public refunded;
+    uint256 public feesPaid;
     mapping(bytes32 => Ticket) public tickets;
     mapping(bytes32 => uint64) public requestRootAt;
     mapping(bytes32 => uint64) public deliveryRootAt;
@@ -69,6 +73,7 @@ contract CallGuarantee is ReentrancyGuard {
     event Refunded(bytes32 indexed ticketId, address indexed agent, uint256 price, uint256 compensation);
     event GatewayChanged(address indexed oldGateway, address indexed newGateway);
     event PausedSet(bool paused);
+    event Fee(bytes32 indexed ticketId, address indexed recipient, uint256 amount);
 
     error NotSeller();
     error NotGateway();
@@ -85,6 +90,7 @@ contract CallGuarantee is ReentrancyGuard {
     error DeliveryBeforeRequest(uint64 requestBlock, uint64 deliveryBlock);
     error CollectWindowClosed();
     error StillCollectable(uint64 until);
+    error BadFee();
 
     modifier onlySeller() {
         if (msg.sender != seller) revert NotSeller();
@@ -104,8 +110,11 @@ contract CallGuarantee is ReentrancyGuard {
         uint64 ticketLifetime_,
         uint64 collectWindow_,
         uint96 price_,
-        uint16 compensationBps_
+        uint16 compensationBps_,
+        uint16 feeBps_,
+        address feeRecipient_
     ) {
+        if (feeBps_ > MAX_FEE_BPS) revert BadFee();
         token = token_;
         seller = seller_;
         gateway = gateway_;
@@ -114,6 +123,8 @@ contract CallGuarantee is ReentrancyGuard {
         collectWindow = collectWindow_;
         price = price_;
         compensationBps = compensationBps_;
+        feeBps = feeBps_;
+        feeRecipient = feeRecipient_;
     }
 
     /// @notice Rotate the witness key. Only the seller can do it; an event makes the change visible.
@@ -225,7 +236,13 @@ contract CallGuarantee is ReentrancyGuard {
         t.state = 2;
         committed -= t.compensation;
         delivered += 1;
-        token.safeTransfer(seller, t.price);
+        uint256 fee = (uint256(t.price) * feeBps) / 10_000;
+        feesPaid += fee;
+        token.safeTransfer(seller, uint256(t.price) - fee);
+        if (fee > 0) {
+            token.safeTransfer(feeRecipient, fee);
+            emit Fee(ticketId, feeRecipient, fee);
+        }
         emit Collected(ticketId, bR, bD);
     }
 
@@ -264,5 +281,12 @@ contract CallGuarantee is ReentrancyGuard {
 
     function settlesAt(bytes32 ticketId) external view returns (uint64) {
         return tickets[ticketId].expiresAt + promiseBlocks + collectWindow;
+    }
+
+    /// @notice Share of settled tickets that were collected on time, in basis points. Open tickets are not counted.
+    function onTimeRateBps() external view returns (uint256) {
+        uint256 settled = delivered + refunded;
+        if (settled == 0) return 0;
+        return (delivered * 10_000) / settled;
     }
 }

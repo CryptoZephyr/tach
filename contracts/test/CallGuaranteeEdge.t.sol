@@ -30,7 +30,7 @@ contract CallGuaranteeEdgeTest is Test {
         vm.roll(START);
         (agent, agentKey) = makeAddrAndKey("agent");
         usd = new Mock3009();
-        cg = new CallGuarantee(usd, seller, gateway, PROMISE, LIFE, WINDOW, PRICE, 10_000);
+        cg = new CallGuarantee(usd, seller, gateway, PROMISE, LIFE, WINDOW, PRICE, 10_000, 0, address(0xFEE));
         usd.mint(seller, 10e6);
         usd.mint(agent, 10e6);
         vm.startPrank(seller);
@@ -173,7 +173,7 @@ contract CallGuaranteeEdgeTest is Test {
 
     function test_compensationRoundsDown_atSmallPrice() public {
         // 3 units * 3333 bps = 0.9999, which floors to 0 compensation.
-        CallGuarantee small = new CallGuarantee(usd, seller, gateway, PROMISE, LIFE, WINDOW, 3, 3333);
+        CallGuarantee small = new CallGuarantee(usd, seller, gateway, PROMISE, LIFE, WINDOW, 3, 3333, 0, address(0xFEE));
         vm.prank(seller);
         usd.approve(address(small), type(uint256).max);
         bytes32 id = keccak256("small");

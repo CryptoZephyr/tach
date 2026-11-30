@@ -27,7 +27,7 @@ contract CallGuaranteeTest is Test {
         vm.roll(1000);
         (agent, agentKey) = makeAddrAndKey("agent");
         usd = new Mock3009();
-        cg = new CallGuarantee(usd, seller, gateway, PROMISE, LIFE, WINDOW, PRICE, 10_000); // compensation = price
+        cg = new CallGuarantee(usd, seller, gateway, PROMISE, LIFE, WINDOW, PRICE, 10_000, 0, address(0xFEE)); // compensation = price
         usd.mint(seller, 10e6);
         usd.mint(agent, 10e6);
         vm.startPrank(seller);

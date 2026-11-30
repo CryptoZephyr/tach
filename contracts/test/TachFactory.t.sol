@@ -12,10 +12,11 @@ contract TachFactoryTest is Test {
     address atlas = makeAddr("atlas");
     address lumen = makeAddr("lumen");
     address gateway = makeAddr("gateway");
+    address treasury = makeAddr("treasury");
 
     function setUp() public {
         usd = new Mock3009();
-        factory = new TachFactory(usd);
+        factory = new TachFactory(usd, treasury);
     }
 
     function _params() internal view returns (TachFactory.ListingParams memory) {
@@ -25,7 +26,8 @@ contract TachFactoryTest is Test {
             ticketLifetime: 10,
             collectWindow: 20,
             price: 1e6,
-            compensationBps: 10_000
+            compensationBps: 10_000,
+            feeBps: 300
         });
     }
 

@@ -15,9 +15,11 @@ contract TachFactory {
         uint64 collectWindow;
         uint96 price;
         uint16 compensationBps; // 10000 = compensation equal to the price
+        uint16 feeBps; // seller fee on collect, capped at MAX_FEE_BPS, frozen per listing
     }
 
     IERC20 public immutable token;
+    address public immutable feeRecipient;
 
     address[] private _listings;
     mapping(address => address[]) private _listingsBySeller;
@@ -28,8 +30,9 @@ contract TachFactory {
     error BadGateway();
     error BadParams();
 
-    constructor(IERC20 token_) {
+    constructor(IERC20 token_, address feeRecipient_) {
         token = token_;
+        feeRecipient = feeRecipient_;
     }
 
     function createListing(ListingParams calldata p) external returns (address listing) {
@@ -48,7 +51,9 @@ contract TachFactory {
                 p.ticketLifetime,
                 p.collectWindow,
                 p.price,
-                p.compensationBps
+                p.compensationBps,
+                p.feeBps,
+                feeRecipient
             )
         );
 
