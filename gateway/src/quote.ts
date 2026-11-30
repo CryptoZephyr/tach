@@ -50,6 +50,7 @@ export type ListingTerms = {
   price: bigint;
   promiseBlocks: bigint;
   ticketLifetime: bigint;
+  compensationBps: bigint; // 10000 = compensation equal to the price
   paused: boolean;
 };
 
@@ -108,6 +109,7 @@ export type Quote = {
   price: string;
   promiseBlocks: string;
   ticketLifetime: string;
+  compensationBps: string;
   expiresAt: number;
   input: Record<string, string>;
   typedData: ReturnType<typeof buildTypedData>;
@@ -134,6 +136,7 @@ export function buildQuote(args: {
     price: args.terms.price.toString(),
     promiseBlocks: args.terms.promiseBlocks.toString(),
     ticketLifetime: args.terms.ticketLifetime.toString(),
+    compensationBps: args.terms.compensationBps.toString(),
     expiresAt: args.now + QUOTE_TTL_SECONDS,
     input: args.input,
     typedData: buildTypedData({

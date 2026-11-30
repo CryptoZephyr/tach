@@ -195,3 +195,32 @@ export function stampLog(store: Store, listing?: string): Reply {
     },
   };
 }
+
+/// Tickets at a given stage with their proofs, so a seller bot can collect without scanning the chain.
+export function listTickets(store: Store, listing: string | undefined, stage: string): Reply {
+  const rows = listing
+    ? store.db.prepare("SELECT * FROM tickets WHERE listing = ? AND stage = ? ORDER BY created_at").all(listing, stage)
+    : store.db.prepare("SELECT * FROM tickets WHERE stage = ? ORDER BY created_at").all(stage);
+  return {
+    status: 200,
+    body: {
+      tickets: rows.map((x) => {
+        const r = x as Record<string, unknown>;
+        return {
+          ticketId: r.ticket_id,
+          listing: r.listing,
+          listingAddress: r.listing_address,
+          requestHash: r.request_hash,
+          responseHash: r.response_hash,
+          requestRoot: r.request_root,
+          requestBlock: r.request_block,
+          requestProof: r.request_proof ? JSON.parse(r.request_proof as string) : null,
+          deliveryRoot: r.delivery_root,
+          deliveryBlock: r.delivery_block,
+          deliveryProof: r.delivery_proof ? JSON.parse(r.delivery_proof as string) : null,
+        };
+      }),
+    },
+  };
+}
+

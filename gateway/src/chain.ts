@@ -14,6 +14,7 @@ import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 export const LISTING_ABI = parseAbi([
   "function price() view returns (uint96)",
   "function promiseBlocks() view returns (uint64)",
+  "function compensationBps() view returns (uint16)",
   "function ticketLifetime() view returns (uint64)",
   "function paused() view returns (bool)",
   "function tickets(bytes32) view returns (address agent, uint96 price, uint96 compensation, uint64 expiresAt, uint8 state)",

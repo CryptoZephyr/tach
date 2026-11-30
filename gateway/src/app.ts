@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Address, Hex } from "viem";
-import { getProof, handleCall, stampLog, type CallDeps, type Reply } from "./call.ts";
+import { getProof, handleCall, listTickets, stampLog, type CallDeps, type Reply } from "./call.ts";
 import type { ListingRegistry } from "./listings.ts";
 import { requestHash } from "./hashes.ts";
 import { buildQuote, isAgentAddress, validateInput, type ChainContext, type ListingTerms } from "./quote.ts";
@@ -89,6 +89,10 @@ export function createApp(deps: AppDeps) {
 
     proof(ticketId: string): Reply {
       return getProof(deps.store, ticketId);
+    },
+
+    tickets(listing: string | undefined, stage: string): Reply {
+      return listTickets(deps.store, listing, stage);
     },
 
     stamps(listing?: string): Reply {

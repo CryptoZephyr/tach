@@ -29,7 +29,7 @@ const LUMEN = {
   sellerTimeoutMs: 1000,
 };
 const REGISTRY: ListingRegistry = { atlas: ATLAS, lumen: LUMEN };
-const TERMS: ListingTerms = { price: 1_000_000n, promiseBlocks: 20n, ticketLifetime: 60n, paused: false };
+const TERMS: ListingTerms = { price: 1_000_000n, promiseBlocks: 20n, ticketLifetime: 60n, compensationBps: 10_000n, paused: false };
 const TX = "0x" + "ab".repeat(32);
 
 function app(overrides: Partial<{ terms: ListingTerms; fail: boolean }> = {}) {

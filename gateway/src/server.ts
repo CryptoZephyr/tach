@@ -24,13 +24,14 @@ if (config.stamperEnabled) stamper.start(250);
 
 async function readTerms(listing: Address): Promise<ListingTerms> {
   const c = chain.publicClient;
-  const [price, promiseBlocks, ticketLifetime, paused] = await Promise.all([
+  const [price, promiseBlocks, ticketLifetime, compensationBps, paused] = await Promise.all([
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "price" }),
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "promiseBlocks" }),
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "ticketLifetime" }),
+    c.readContract({ address: listing, abi: LISTING_ABI, functionName: "compensationBps" }),
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "paused" }),
   ]);
-  return { price, promiseBlocks, ticketLifetime, paused };
+  return { price, promiseBlocks, ticketLifetime, compensationBps: BigInt(compensationBps), paused };
 }
 
 const app = createApp({
@@ -74,6 +75,10 @@ createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname.startsWith("/proof/")) {
       const r = app.proof(url.pathname.slice("/proof/".length));
+      return send(r.status, r.body);
+    }
+    if (req.method === "GET" && url.pathname === "/tickets") {
+      const r = app.tickets(url.searchParams.get("listing") ?? undefined, url.searchParams.get("stage") ?? "delivered");
       return send(r.status, r.body);
     }
     if (req.method === "GET" && url.pathname === "/stamps") {
