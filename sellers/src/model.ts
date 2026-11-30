@@ -1,5 +1,5 @@
-// Lumen's model adapter. The default is a stub that answers from the prompt and never calls a paid API.
-// The live SERV path runs only when LUMEN_LIVE=1 and SERV_API_KEY is set, because SERV bills per token.
+// Lumen's model adapter. Live SERV on claude-haiku-5-5 by default, which bills per token.
+// LUMEN_LIVE=0 switches to a stub that never calls a paid API, for tests.
 export type Model = (prompt: string) => Promise<string>;
 
 export const stubModel: Model = async (prompt) =>
@@ -29,10 +29,9 @@ export function servModel(apiKey: string, model: string): Model {
 }
 
 export function modelFromEnv(env: NodeJS.ProcessEnv): { model: Model; label: string } {
-  if (env.LUMEN_LIVE === "1") {
-    if (!env.SERV_API_KEY) throw new Error("LUMEN_LIVE=1 needs SERV_API_KEY");
-    const id = env.LUMEN_MODEL ?? "claude-haiku-5-5";
-    return { model: servModel(env.SERV_API_KEY, id), label: `serv:${id}` };
-  }
-  return { model: stubModel, label: "stub" };
+  // Live SERV by default, on claude-haiku-5-5 (cheapest paid model on SERV). LUMEN_LIVE=0 selects the stub, used by tests.
+  if (env.LUMEN_LIVE === "0") return { model: stubModel, label: "stub" };
+  if (!env.SERV_API_KEY) throw new Error("Lumen runs live by default and needs SERV_API_KEY (or set LUMEN_LIVE=0 for the stub)");
+  const id = env.LUMEN_MODEL ?? "claude-haiku-5-5";
+  return { model: servModel(env.SERV_API_KEY, id), label: `serv:${id}` };
 }
