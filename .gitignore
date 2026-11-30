@@ -1,15 +1,4 @@
-# Foundry
-contracts/out/
-contracts/cache/
-contracts/broadcast/
-# Node
 node_modules/
-dist/
-.next/
-# Secrets
-.env
-.env.*
-!.env.example
-*.key
-gateway.db*
-*.db
+gateway/node_modules/
+gateway.db
+*.log
