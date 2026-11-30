@@ -31,6 +31,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const registry: ListingRegistry = {};
   const atlas = addr("ATLAS_LISTING", env.ATLAS_LISTING);
   const lumen = addr("LUMEN_LISTING", env.LUMEN_LISTING);
+  const fx = addr("FX_LISTING", env.FX_LISTING);
   if (atlas) {
     registry.atlas = {
       id: "atlas",
@@ -52,6 +53,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       responseFields: ["reply"],
       sellerUrl: env.LUMEN_SELLER_URL ?? "http://127.0.0.1:8802/answer",
       sellerTimeoutMs: Number(env.LUMEN_SELLER_TIMEOUT_MS ?? 20000),
+    };
+  }
+  if (fx) {
+    registry.fx = {
+      id: "fx",
+      address: fx,
+      description: "ECB reference exchange rate via Frankfurter. Timing and fields are guaranteed, the rate is not checked against the chain",
+      inputRules: [{ field: "pair", kind: "pair" }],
+      responseFields: ["base", "quote", "rate", "date"],
+      sellerUrl: env.FX_SELLER_URL ?? "http://127.0.0.1:8803/answer",
+      sellerTimeoutMs: Number(env.FX_SELLER_TIMEOUT_MS ?? 8000),
     };
   }
   return {

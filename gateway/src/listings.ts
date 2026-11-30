@@ -3,6 +3,7 @@ import type { Address } from "viem";
 /// One rule per input field. Unknown fields are rejected before any payment is requested.
 export type InputRule =
   | { field: string; kind: "txHash" }
+  | { field: string; kind: "pair" } // "USD/EUR": three letters, slash, three letters
   | { field: string; kind: "text"; maxLength: number };
 
 export type ListingSpec = {

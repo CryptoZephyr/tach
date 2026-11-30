@@ -34,6 +34,9 @@ export function validateInput(spec: ListingSpec, input: unknown): Validation {
     if (rule.kind === "txHash") {
       if (!TX_HASH.test(v)) errors.push(`${rule.field} must be a 32-byte hex transaction hash`);
       else value[rule.field] = v.toLowerCase();
+    } else if (rule.kind === "pair") {
+      if (!/^[A-Z]{3}\/[A-Z]{3}$/.test(v)) errors.push(`${rule.field} must look like USD/EUR`);
+      else value[rule.field] = v;
     } else {
       const trimmed = v.trim();
       if (trimmed.length === 0) errors.push(`${rule.field} must not be empty`);

@@ -15,6 +15,7 @@ const CHAIN_ID = 44005;
 const GW_PORT = 8821;
 const ATLAS_PORT = 8831;
 const LUMEN_PORT = 8832;
+const FX_PORT = 8833;
 const TUSD8 = "0x456569838f1d43009A91ebA4263147Afd7233483" as Address;
 const FACTORY = "0x9fF69E75CE02389d25337cc97D49acc15b982ce3" as Address;
 const OWNER = "0xB3d77D3058ee580bD28ba9C4b69281424f7eF7F0" as Address; // impersonated on the fork only, to fund the test seller
@@ -119,20 +120,28 @@ async function main() {
       await send(sellerW, { address: TUSD8, abi: TOKEN_ABI, functionName: "approve", args: [l, 10_000_000n] });
       await send(sellerW, { address: l, abi: CG_ABI, functionName: "addBond", args: [1_000_000n] });
     }
+    // Third listing: FX, 0.005 tUSD8 per call, promise 10 blocks, half-size bond (funding is tight on the fork).
+    await send(sellerW, { address: FACTORY, abi: FACTORY_ABI, functionName: "createListing", args: [{ gateway, promiseBlocks: 10n, ticketLifetime: 30n, collectWindow: 30n, price: 5000n, compensationBps: 10_000, feeBps: 300 }] });
+    const all2 = (await rd.readContract({ address: FACTORY, abi: FACTORY_ABI, functionName: "allListings" })) as Address[];
+    const fxAddr = all2[all2.length - 1];
+    await send(sellerW, { address: TUSD8, abi: TOKEN_ABI, functionName: "approve", args: [fxAddr, 10_000_000n] });
+    await send(sellerW, { address: fxAddr, abi: CG_ABI, functionName: "addBond", args: [500_000n] });
 
     // Sellers, collect bot and gateway, all as separate processes.
     for (const f of ["/tmp/tach-p3.db"]) rmSync(f, { force: true });
     const sellerEnv = { RPC_URL: RPC, CHAIN_ID: String(CHAIN_ID), ALLOW_FAULT_CONTROL: "1" };
     procs.push(node("src/atlas.ts", { ...sellerEnv, PORT: String(ATLAS_PORT), FAULT: "honest" }, "../sellers", "atlas"));
     procs.push(node("src/lumen.ts", { ...sellerEnv, PORT: String(LUMEN_PORT), FAULT: "honest", LUMEN_LIVE: "0" }, "../sellers", "lumen"));
+    procs.push(node("src/fx.ts", { ...sellerEnv, PORT: String(FX_PORT), FAULT: "honest", SLOW_MS: "0" }, "../sellers", "fx"));
     procs.push(
-      node("src/collect-bot.ts", { RPC_URL: RPC, CHAIN_ID: String(CHAIN_ID), GATEWAY_URL: `http://127.0.0.1:${GW_PORT}`, SELLER_PRIVATE_KEY: SELLER_KEY, POLL_MS: "300", LISTINGS: "atlas,lumen" }, "../sellers", "bot"),
+      node("src/collect-bot.ts", { RPC_URL: RPC, CHAIN_ID: String(CHAIN_ID), GATEWAY_URL: `http://127.0.0.1:${GW_PORT}`, SELLER_PRIVATE_KEY: SELLER_KEY, POLL_MS: "300", LISTINGS: "atlas,lumen,fx" }, "../sellers", "bot"),
     );
     procs.push(
       node("src/server.ts", {
         PORT: String(GW_PORT), DB_PATH: "/tmp/tach-p3.db", STAMPER: "on", STAMP_WAIT_MS: "15000", RPC_URL: RPC, CHAIN_ID: String(CHAIN_ID),
         RATE_LIMIT_PER_MINUTE: "500", GATEWAY_PRIVATE_KEY: GATEWAY_KEY, ATLAS_LISTING: atlasAddr, LUMEN_LISTING: lumenAddr,
         ATLAS_SELLER_URL: `http://127.0.0.1:${ATLAS_PORT}/answer`, LUMEN_SELLER_URL: `http://127.0.0.1:${LUMEN_PORT}/answer`,
+        FX_LISTING: fxAddr, FX_SELLER_URL: `http://127.0.0.1:${FX_PORT}/answer`,
       }, "../gateway", "gateway"),
     );
     await waitUp(`http://127.0.0.1:${GW_PORT}/health`);
@@ -154,7 +163,7 @@ async function main() {
       if (head <= s) await rpc("anvil_mine", ["0x" + (s - head + 2).toString(16)]);
       await sendAndWait(gw, { address: listing, abi: LISTING_ABI, functionName: "refund", args: [id] });
     };
-    const askAgent = (listing: "atlas" | "lumen", input: Record<string, string>) => ask({ gatewayUrl: gwUrl, listing, input, account: agent });
+    const askAgent = (listing: "atlas" | "lumen" | "fx", input: Record<string, string>) => ask({ gatewayUrl: gwUrl, listing, input, account: agent });
 
     // P1: Atlas honest. The SDK returns the answer, and the collect bot collects it.
     const p1 = await askAgent("atlas", { txHash: ATLAS_TX });
@@ -198,6 +207,30 @@ async function main() {
     const p5 = await askAgent("lumen", { prompt: "did my payment go through?" });
     record("P5 Lumen answered via SDK", "answered", p5.status);
     if (p5.status === "answered") record("P5 collected by seller bot", "true", String(await waitState(lumenAddr, p5.ticketId, 2)));
+
+    // F1: FX honest. The ECB rate comes back and the collect bot collects it.
+    const f1 = await askAgent("fx", { pair: "USD/EUR" });
+    record("F1 FX answered via SDK", "answered", f1.status);
+    if (f1.status === "answered") {
+      record("F1 rate is a number", "number", typeof (f1.answer as any).rate);
+      record("F1 collected by seller bot", "true", String(await waitState(fxAddr, f1.ticketId, 2)));
+    }
+
+    // F2: FX drops the rate field. Format check fails, refund.
+    await setFault(FX_PORT, "drop");
+    const f2 = await askAgent("fx", { pair: "USD/EUR" });
+    record("F2 FX drop refunded", "refund", f2.status);
+    if (f2.status === "refund") {
+      await settleAndRefund(fxAddr, f2.ticketId);
+      record("F2 refund on chain", "3", String(await state(fxAddr, f2.ticketId)));
+    }
+    await setFault(FX_PORT, "honest");
+
+    // F3: a malformed pair is refused before any payment.
+    const badBefore = await bal(agent.address);
+    const f3 = await fetch(`${gwUrl}/quote`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ listing: "fx", agent: agent.address, input: { pair: "usd-eur" } }) });
+    record("F3 malformed pair refused", "400", String(f3.status));
+    record("F3 nothing paid", "true", String((await bal(agent.address)) === badBefore));
 
     // P6: the payment-support agent end to end. Atlas lookup, then Lumen writes the reply.
     const { spawnSync } = await import("node:child_process");
