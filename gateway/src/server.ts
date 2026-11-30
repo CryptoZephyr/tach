@@ -4,7 +4,7 @@ import { createApp } from "./app.ts";
 import { makeChainClients, LISTING_ABI } from "./chain.ts";
 import { loadConfig } from "./config.ts";
 import { RateLimiter } from "./ratelimit.ts";
-import { makeRootSigner } from "./signing.ts";
+import { makeRootSigner, verifyMldsaOnChain } from "./signing.ts";
 import { Stamper } from "./stamper.ts";
 import { Store } from "./store.ts";
 import type { ListingTerms } from "./quote.ts";
@@ -15,8 +15,12 @@ if (!config.gatewayKey) throw new Error("GATEWAY_PRIVATE_KEY is required to stam
 const store = new Store(config.dbPath);
 const chain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: config.gatewayKey });
 const signer = config.mldsaSeed ? makeRootSigner({ gatewayKey: config.gatewayKey, mldsaSeed: config.mldsaSeed }) : undefined;
-const stamper = new Stamper({ store, chain, signRoot: signer?.sign });
-stamper.start(500);
+const verifyBatch =
+  config.onchainMldsaCheck && signer
+    ? (root: `0x${string}`, sigs: Record<string, string>) => verifyMldsaOnChain(chain.publicClient, config.mldsaVerifier, root, sigs)
+    : undefined;
+const stamper = new Stamper({ store, chain, signRoot: signer?.sign, verifyBatch });
+if (config.stamperEnabled) stamper.start(250);
 
 async function readTerms(listing: Address): Promise<ListingTerms> {
   const c = chain.publicClient;
@@ -35,7 +39,7 @@ const app = createApp({
   readTerms,
   store,
   limiter: new RateLimiter(config.rateLimitPerMinute),
-  call: { chain, stamper },
+  call: { chain, stamper, stampWaitMs: config.stampWaitMs },
 });
 
 function readBody(req: IncomingMessage): Promise<unknown> {
