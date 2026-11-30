@@ -32,6 +32,10 @@ type Ticket = {
   deliveryProof: Hex[];
 };
 
+// Tickets with a collect() in flight. Polling runs every second, and a pending tx is not yet visible in state,
+// so without this set the bot sends a second collect for the same ticket.
+const inFlight = new Set<string>();
+
 async function pollOnce(): Promise<number> {
   let collected = 0;
   for (const listing of LISTINGS) {
@@ -40,6 +44,8 @@ async function pollOnce(): Promise<number> {
     for (const t of tickets) {
       const state = Number((await pub.readContract({ address: t.listingAddress, abi: ABI, functionName: "tickets", args: [t.ticketId] }))[4]);
       if (state !== 1) continue; // already collected or refunded
+      if (inFlight.has(t.ticketId)) continue;
+      inFlight.add(t.ticketId);
       try {
         const hash = await wallet.writeContract({
           address: t.listingAddress,
@@ -54,6 +60,8 @@ async function pollOnce(): Promise<number> {
         collected++;
       } catch (e) {
         console.error(`collect failed ${listing} ${t.ticketId}: ${(e as Error).message.split("\n")[0]}`);
+      } finally {
+        inFlight.delete(t.ticketId);
       }
     }
   }
