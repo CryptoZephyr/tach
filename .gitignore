@@ -6,3 +6,4 @@ gateway.db
 .env.local
 gateway/.neon-dsn.txt
 gateway/probe-*
+gateway/run-neon-e2e.sh

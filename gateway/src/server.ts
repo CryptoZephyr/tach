@@ -13,6 +13,7 @@ const config = loadConfig();
 if (!config.gatewayKey) throw new Error("GATEWAY_PRIVATE_KEY is required to stamp and relay");
 
 const store = new Store(process.env.DATABASE_URL ?? config.dbPath);
+await store.ready;
 const chain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: config.gatewayKey });
 const signer = config.mldsaSeed ? makeRootSigner({ gatewayKey: config.gatewayKey, mldsaSeed: config.mldsaSeed }) : undefined;
 const verifyBatch =

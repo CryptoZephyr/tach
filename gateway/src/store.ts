@@ -149,11 +149,14 @@ export class Store {
   private sqlite?: DatabaseSync;
   private postgres?: PostgresDb;
 
+  readonly ready: Promise<void>;
+
   constructor(source: string) {
     if (PG_URL.test(source)) {
       this.postgres = new PostgresDb(new Pool({ connectionString: source, max: 25 }));
       this.db = this.postgres;
-      void this.createTables();
+      // Postgres schema creation is async. Callers await `ready` before serving traffic.
+      this.ready = this.createTables();
     } else {
       this.sqlite = new DatabaseSync(source);
       this.sqlite.exec("PRAGMA journal_mode = WAL;");
@@ -163,6 +166,7 @@ export class Store {
       for (const stmt of splitStatements(TICKETS_SCHEMA)) {
         this.sqlite.exec(stmt);
       }
+      this.ready = Promise.resolve();
     }
   }
 

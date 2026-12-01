@@ -1,11 +1,11 @@
-# tach gateway: Render web service (Free tier)
-# Build: Render runs `docker build` in this context.
-# Start: Node 20 service that connects to the Aevum testnet (44005) and stamps calls.
-FROM node:20-alpine
-WORKDIR /app
-COPY gateway/package.json gateway/package-lock.json gateway/
-RUN cd gateway && npm ci --omit=dev
-COPY gateway/src gateway/src
-EXPOSE 8080
+# tach gateway: Render web service (Docker, free plan)
+# Node 22 is required: the store imports node:sqlite, which Node 20 does not have.
+# tsx runs the TypeScript sources directly, so it stays in runtime dependencies.
+FROM node:22-alpine
+WORKDIR /app/gateway
+COPY gateway/package.json gateway/package-lock.json ./
+RUN npm ci --omit=dev
+COPY gateway/src ./src
 ENV NODE_ENV=production PORT=8080
-CMD ["node", "gateway/src/server.ts"]
+EXPOSE 8080
+CMD ["npx", "tsx", "src/server.ts"]
