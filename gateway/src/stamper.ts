@@ -57,7 +57,7 @@ export class Stamper {
 
   private async anchorGroup(listing: Address, kind: StampKind) {
     const rows = (await this.deps.store.db
-      .prepare("SELECT ticket_id AS ticketId, leaf FROM pending_leaves WHERE listing_address = ? AND kind = ? ORDER BY ticket_id, leaf")
+      .prepare("SELECT ticket_id AS \"ticketId\", leaf FROM pending_leaves WHERE listing_address = ? AND kind = ? ORDER BY ticket_id, leaf")
       .all(listing, kind)) as { ticketId: Hex; leaf: Hex }[];
     if (rows.length === 0) return;
 
