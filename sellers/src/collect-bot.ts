@@ -35,16 +35,27 @@ type Ticket = {
 // Tickets with a collect() in flight. Polling runs every second, and a pending tx is not yet visible in state,
 // so without this set the bot sends a second collect for the same ticket.
 const inFlight = new Set<string>();
+// Once a ticket's collect window has closed, stop retrying it for the life of this process.
+const expired = new Set<string>();
 
 async function pollOnce(): Promise<number> {
   let collected = 0;
+  const head = await pub.getBlockNumber({ cacheTime: 0 });
   for (const listing of LISTINGS) {
     const r = await fetch(`${GATEWAY}/tickets?listing=${listing}&stage=delivered`);
+    if (!r.ok) throw new Error(`gateway returned ${r.status}`);
     const { tickets } = (await r.json()) as { tickets: Ticket[] };
     for (const t of tickets) {
-      const state = Number((await pub.readContract({ address: t.listingAddress, abi: ABI, functionName: "tickets", args: [t.ticketId] }))[4]);
+      if (inFlight.has(t.ticketId) || expired.has(t.ticketId)) continue;
+      const ticket = await pub.readContract({ address: t.listingAddress, abi: ABI, functionName: "tickets", args: [t.ticketId] });
+      const state = Number(ticket[4]);
+      const expiresAt = Number(ticket[3]);
       if (state !== 1) continue; // already collected or refunded
-      if (inFlight.has(t.ticketId)) continue;
+      if (head > expiresAt) {
+        expired.add(t.ticketId);
+        console.log(`skipped ${listing} ${t.ticketId}: collect window closed at block ${expiresAt}`);
+        continue;
+      }
       inFlight.add(t.ticketId);
       try {
         const hash = await wallet.writeContract({
@@ -55,7 +66,7 @@ async function pollOnce(): Promise<number> {
           account,
           chain,
         });
-        await pub.waitForTransactionReceipt({ hash });
+        await pub.waitForTransactionReceipt({ hash, timeout: 120_000 });
         console.log(`collected ${listing} ${t.ticketId} tx ${hash}`);
         collected++;
       } catch (e) {
@@ -69,6 +80,27 @@ async function pollOnce(): Promise<number> {
 }
 
 console.log(`collect bot for ${account.address} on ${LISTINGS.join(",")}, polling every ${POLL_MS} ms`);
-setInterval(() => {
-  void pollOnce().catch((e) => console.error("poll failed:", (e as Error).message));
-}, POLL_MS);
+if (process.argv.includes("--once")) {
+  try {
+    const collected = await pollOnce();
+    console.log(`one poll complete, collected ${collected}`);
+    process.exit(0);
+  } catch (e) {
+    console.error("poll failed:", (e as Error).message);
+    process.exit(1);
+  }
+}
+
+async function run() {
+  for (;;) {
+    const started = Date.now();
+    try {
+      await pollOnce();
+    } catch (e) {
+      console.error("poll failed:", (e as Error).message);
+    }
+    // Wait after each poll finishes, so a slow RPC cannot cause overlapping polls.
+    await new Promise((r) => setTimeout(r, Math.max(0, POLL_MS - (Date.now() - started))));
+  }
+}
+void run();
