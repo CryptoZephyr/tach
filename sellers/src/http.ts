@@ -13,6 +13,9 @@ export function serve(port: number, routes: Record<string, Route>, control?: (mo
       let raw = "";
       for await (const c of req) raw += c;
       const path = (req.url ?? "/").split("?")[0];
+      if (req.method === "GET" && path === "/health") {
+        return send(200, { ok: true });
+      }
       if (req.method === "POST" && path === "/__fault" && control) {
         control(JSON.parse(raw || "{}").mode);
         return send(200, { ok: true });
