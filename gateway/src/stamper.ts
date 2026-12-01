@@ -101,7 +101,7 @@ export class Stamper {
       await db.prepare(
         "INSERT INTO batches (listing_address, kind, root, leaves_json, anchor_tx, anchored_block, signatures_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
       ).run(listing, kind, tree.root, JSON.stringify(rows.map((r) => r.leaf)), anchorTx, block, signatures ? JSON.stringify(signatures) : null, Date.now());
-      rows.forEach(async (r, i) => {
+      for (const [i, r] of rows.entries()) {
         if (kind === "request") {
           await db.prepare(
             "UPDATE tickets SET request_root = ?, request_block = ?, request_proof = ?, stage = CASE WHEN stage = 'bought' THEN 'request_stamped' ELSE stage END WHERE ticket_id = ?",
@@ -112,7 +112,7 @@ export class Stamper {
           ).run(tree.root, block, JSON.stringify(tree.proofs[i]), r.ticketId);
         }
         await db.prepare("DELETE FROM pending_leaves WHERE kind = ? AND ticket_id = ?").run(kind, r.ticketId);
-      });
+      }
       await db.exec("COMMIT");
     } catch (e) {
       await db.exec("ROLLBACK");

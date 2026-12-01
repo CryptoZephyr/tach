@@ -66,7 +66,8 @@ export async function sendAndWait(c: ChainClients, request: ContractCall) {
     // viem's writeContract generics do not accept a dynamic ABI, so the call is widened here only.
     const params = { ...request, account: c.account, chain: c.walletClient.chain } as never;
     const hash = await c.walletClient.writeContract(params);
-    const receipt = await c.publicClient.waitForTransactionReceipt({ hash });
+    // Bounded wait so one unmined transaction cannot hold the stamper's flush forever.
+    const receipt = await c.publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
     if (receipt.status !== "success") throw new Error(`transaction reverted: ${hash}`);
     return { hash, receipt };
   });
