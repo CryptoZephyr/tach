@@ -12,7 +12,7 @@ import type { ListingTerms } from "./quote.ts";
 const config = loadConfig();
 if (!config.gatewayKey) throw new Error("GATEWAY_PRIVATE_KEY is required to stamp and relay");
 
-const store = new Store(config.dbPath);
+const store = new Store(process.env.DATABASE_URL ?? config.dbPath);
 const chain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: config.gatewayKey });
 const signer = config.mldsaSeed ? makeRootSigner({ gatewayKey: config.gatewayKey, mldsaSeed: config.mldsaSeed }) : undefined;
 const verifyBatch =
@@ -74,15 +74,15 @@ createServer(async (req, res) => {
       return send(r.status, r.body);
     }
     if (req.method === "GET" && url.pathname.startsWith("/proof/")) {
-      const r = app.proof(url.pathname.slice("/proof/".length));
+      const r = await app.proof(url.pathname.slice("/proof/".length));
       return send(r.status, r.body);
     }
     if (req.method === "GET" && url.pathname === "/tickets") {
-      const r = app.tickets(url.searchParams.get("listing") ?? undefined, url.searchParams.get("stage") ?? "delivered");
+      const r = await app.tickets(url.searchParams.get("listing") ?? undefined, url.searchParams.get("stage") ?? "delivered");
       return send(r.status, r.body);
     }
     if (req.method === "GET" && url.pathname === "/stamps") {
-      const r = app.stamps(url.searchParams.get("listing") ?? undefined);
+      const r = await app.stamps(url.searchParams.get("listing") ?? undefined);
       return send(r.status, r.body);
     }
     if (req.method === "POST" && (url.pathname === "/quote" || url.pathname === "/call")) {

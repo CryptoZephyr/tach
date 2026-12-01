@@ -59,23 +59,21 @@ export function createApp(deps: AppDeps) {
         now: now(),
         ticketId,
       });
-      deps.store.db
-        .prepare(
-          `INSERT INTO tickets (ticket_id, listing, listing_address, agent, input_json, request_hash, price, promise_blocks, quote_expires_at, stage, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'quoted', ?)`,
-        )
-        .run(
-          ticketId,
-          spec.id,
-          spec.address,
-          String(p.agent).toLowerCase(),
-          JSON.stringify(v.value),
-          requestHash(spec.id, v.value),
-          quote.price,
-          Number(terms.promiseBlocks),
-          quote.expiresAt,
-          Date.now(),
-        );
+      await deps.store.db.prepare(
+        `INSERT INTO tickets (ticket_id, listing, listing_address, agent, input_json, request_hash, price, promise_blocks, quote_expires_at, stage, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'quoted', ?)`,
+      ).run(
+        ticketId,
+        spec.id,
+        spec.address,
+        String(p.agent).toLowerCase(),
+        JSON.stringify(v.value),
+        requestHash(spec.id, v.value),
+        quote.price,
+        Number(terms.promiseBlocks),
+        quote.expiresAt,
+        Date.now(),
+      );
       return { status: 200, body: quote };
     },
 
@@ -87,15 +85,15 @@ export function createApp(deps: AppDeps) {
       return handleCall({ ...deps.call, store: deps.store, registry: deps.registry, now }, p);
     },
 
-    proof(ticketId: string): Reply {
+    async proof(ticketId: string): Promise<Reply> {
       return getProof(deps.store, ticketId);
     },
 
-    tickets(listing: string | undefined, stage: string): Reply {
+    async tickets(listing: string | undefined, stage: string): Promise<Reply> {
       return listTickets(deps.store, listing, stage);
     },
 
-    stamps(listing?: string): Reply {
+    async stamps(listing?: string): Promise<Reply> {
       return stampLog(deps.store, listing);
     },
   };

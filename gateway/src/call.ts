@@ -36,8 +36,8 @@ type TicketRow = {
 
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 
-function setStage(store: Store, ticketId: Hex, stage: string, failure: string | null) {
-  store.db.prepare("UPDATE tickets SET stage = ?, failure = ? WHERE ticket_id = ?").run(stage, failure, ticketId);
+async function setStage(store: Store, ticketId: Hex, stage: string, failure: string | null) {
+  await store.db.prepare("UPDATE tickets SET stage = ?, failure = ? WHERE ticket_id = ?").run(stage, failure, ticketId);
 }
 
 /// Buys the call on chain, stamps the request, forwards to the seller, checks the answer, then stamps the delivery.
@@ -47,7 +47,8 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
   if (typeof p.signature !== "string") return { status: 400, body: { error: "signature is required" } };
   const ticketId = p.ticketId as Hex;
 
-  const row = deps.store.db.prepare("SELECT * FROM tickets WHERE ticket_id = ?").get(ticketId) as TicketRow | undefined;
+  const row = (await deps.store.db.prepare("SELECT * FROM tickets WHERE ticket_id = ?").get(ticketId)) as
+    | (TicketRow & { failure?: string })
   if (!row) return { status: 404, body: { error: "unknown ticket, request a quote first" } };
   if (row.stage !== "quoted") return { status: 409, body: { error: `ticket already ${row.stage}` } };
   if (deps.now() > row.quote_expires_at) return { status: 410, body: { error: "quote expired" } };
@@ -147,9 +148,9 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
 }
 
 /// Everything the seller needs to call collect(): roots, block numbers, the request hash and the proofs.
-export function getProof(store: Store, ticketId: string): Reply {
+export async function getProof(store: Store, ticketId: string): Promise<Reply> {
   if (!HEX32.test(ticketId)) return { status: 400, body: { error: "ticketId must be bytes32" } };
-  const r = store.db.prepare("SELECT * FROM tickets WHERE ticket_id = ?").get(ticketId) as Record<string, unknown> | undefined;
+  const r = (await store.db.prepare("SELECT * FROM tickets WHERE ticket_id = ?").get(ticketId)) as Record<string, unknown> | undefined;
   if (!r) return { status: 404, body: { error: "unknown ticket" } };
   if (!r.request_root) return { status: 404, body: { error: "no request stamp yet", stage: r.stage } };
   return {
@@ -173,10 +174,10 @@ export function getProof(store: Store, ticketId: string): Reply {
 }
 
 /// Public stamp log: every anchored root with its block, transaction, leaves and any extra signatures.
-export function stampLog(store: Store, listing?: string): Reply {
+export async function stampLog(store: Store, listing?: string): Promise<Reply> {
   const rows = listing
-    ? store.db.prepare("SELECT * FROM batches WHERE listing_address = ? ORDER BY id").all(listing)
-    : store.db.prepare("SELECT * FROM batches ORDER BY id").all();
+    ? (await store.db.prepare("SELECT * FROM batches WHERE listing_address = ? ORDER BY id").all(listing))
+    : (await store.db.prepare("SELECT * FROM batches ORDER BY id").all());
   return {
     status: 200,
     body: {
@@ -197,10 +198,10 @@ export function stampLog(store: Store, listing?: string): Reply {
 }
 
 /// Tickets at a given stage with their proofs, so a seller bot can collect without scanning the chain.
-export function listTickets(store: Store, listing: string | undefined, stage: string): Reply {
+export async function listTickets(store: Store, listing: string | undefined, stage: string): Promise<Reply> {
   const rows = listing
-    ? store.db.prepare("SELECT * FROM tickets WHERE listing = ? AND stage = ? ORDER BY created_at").all(listing, stage)
-    : store.db.prepare("SELECT * FROM tickets WHERE stage = ? ORDER BY created_at").all(stage);
+    ? (await store.db.prepare("SELECT * FROM tickets WHERE listing = ? AND stage = ? ORDER BY created_at").all(listing, stage))
+    : (await store.db.prepare("SELECT * FROM tickets WHERE stage = ? ORDER BY created_at").all(stage));
   return {
     status: 200,
     body: {

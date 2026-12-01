@@ -25,10 +25,8 @@ export class Stamper {
 
   constructor(private readonly deps: StamperDeps) {}
 
-  enqueue(listing: Address, kind: StampKind, ticketId: Hex, leaf: Hex) {
-    this.deps.store.db
-      .prepare("INSERT OR IGNORE INTO pending_leaves (listing_address, kind, ticket_id, leaf) VALUES (?, ?, ?, ?)")
-      .run(listing, kind, ticketId, leaf);
+  async enqueue(listing: Address, kind: StampKind, ticketId: Hex, leaf: Hex) {
+    await this.deps.store.db.prepare("INSERT OR IGNORE INTO pending_leaves (listing_address, kind, ticket_id, leaf) VALUES (?, ?, ?, ?)").run(listing, kind, ticketId, leaf);
   }
 
   start(intervalMs = 250) {
@@ -48,9 +46,9 @@ export class Stamper {
     if (this.flushing) return;
     this.flushing = true;
     try {
-      const groups = this.deps.store.db
+      const groups = (await this.deps.store.db
         .prepare("SELECT DISTINCT listing_address AS listing, kind FROM pending_leaves")
-        .all() as { listing: Address; kind: StampKind }[];
+        .all()) as { listing: Address; kind: StampKind }[];
       for (const g of groups) await this.anchorGroup(g.listing, g.kind);
     } finally {
       this.flushing = false;
@@ -58,9 +56,9 @@ export class Stamper {
   }
 
   private async anchorGroup(listing: Address, kind: StampKind) {
-    const rows = this.deps.store.db
+    const rows = (await this.deps.store.db
       .prepare("SELECT ticket_id AS ticketId, leaf FROM pending_leaves WHERE listing_address = ? AND kind = ? ORDER BY rowid")
-      .all(listing, kind) as { ticketId: Hex; leaf: Hex }[];
+      .all(listing, kind)) as { ticketId: Hex; leaf: Hex }[];
     if (rows.length === 0) return;
 
     const { chain } = this.deps;
@@ -98,26 +96,26 @@ export class Stamper {
     this.lastAnchored.set(key, block);
 
     const { db } = this.deps.store;
-    db.exec("BEGIN");
+    await db.exec("BEGIN");
     try {
-      db.prepare(
+      await db.prepare(
         "INSERT OR IGNORE INTO batches (listing_address, kind, root, leaves_json, anchor_tx, anchored_block, signatures_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       ).run(listing, kind, tree.root, JSON.stringify(rows.map((r) => r.leaf)), anchorTx, block, signatures ? JSON.stringify(signatures) : null, Date.now());
-      rows.forEach((r, i) => {
+      rows.forEach(async (r, i) => {
         if (kind === "request") {
-          db.prepare(
+          await db.prepare(
             "UPDATE tickets SET request_root = ?, request_block = ?, request_proof = ?, stage = CASE WHEN stage = 'bought' THEN 'request_stamped' ELSE stage END WHERE ticket_id = ?",
           ).run(tree.root, block, JSON.stringify(tree.proofs[i]), r.ticketId);
         } else {
-          db.prepare(
+          await db.prepare(
             "UPDATE tickets SET delivery_root = ?, delivery_block = ?, delivery_proof = ?, stage = 'delivered' WHERE ticket_id = ?",
           ).run(tree.root, block, JSON.stringify(tree.proofs[i]), r.ticketId);
         }
-        db.prepare("DELETE FROM pending_leaves WHERE kind = ? AND ticket_id = ?").run(kind, r.ticketId);
+        await db.prepare("DELETE FROM pending_leaves WHERE kind = ? AND ticket_id = ?").run(kind, r.ticketId);
       });
-      db.exec("COMMIT");
+      await db.exec("COMMIT");
     } catch (e) {
-      db.exec("ROLLBACK");
+      await db.exec("ROLLBACK");
       throw e;
     }
   }
@@ -127,9 +125,9 @@ export class Stamper {
     const deadline = Date.now() + timeoutMs;
     const col = kind;
     while (Date.now() < deadline) {
-      const row = this.deps.store.db
+      const row = (await this.deps.store.db
         .prepare(`SELECT ${col}_root AS root, ${col}_block AS block, ${col}_proof AS proof FROM tickets WHERE ticket_id = ?`)
-        .get(ticketId) as { root: Hex | null; block: number | null; proof: string | null } | undefined;
+        .get(ticketId)) as { root: Hex | null; block: number | null; proof: string | null } | undefined;
       if (row?.root && row.block !== null && row.proof) {
         return { root: row.root, block: row.block, proof: JSON.parse(row.proof) as Hex[] };
       }

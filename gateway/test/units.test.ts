@@ -35,7 +35,7 @@ test("canonicalJson ignores key order, so the same answer always hashes the same
   assert.equal(canonicalJson({ b: 1, a: { d: 2, c: 3 } }), canonicalJson({ a: { c: 3, d: 2 }, b: 1 }));
 });
 
-test("store keeps tickets and proofs across a restart", () => {
+test("store keeps tickets and proofs across a restart", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tach-store-"));
   const file = join(dir, "gw.db");
   try {
@@ -45,7 +45,7 @@ test("store keeps tickets and proofs across a restart", () => {
     ).run(T1, "0x" + "11".repeat(20), "0x" + "22".repeat(20), R1, S1);
     a.close();
     const b = new Store(file);
-    const row = b.db.prepare("SELECT request_root, request_block, request_proof FROM tickets WHERE ticket_id = ?").get(T1) as Record<string, unknown>;
+    const row = (await b.db.prepare("SELECT request_root, request_block, request_proof FROM tickets WHERE ticket_id = ?").get(T1)) as Record<string, unknown>;
     assert.equal(row.request_root, S1);
     assert.equal(row.request_block, 42);
     assert.deepEqual(JSON.parse(row.request_proof as string), ["0x01"]);
