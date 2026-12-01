@@ -9,7 +9,13 @@ declare module "pg" {
   export class Pool {
     constructor(config?: PoolConfig);
     query(text: string, params?: unknown[]): Promise<QueryResult>;
+    connect(): Promise<PoolClient>;
     end(): Promise<void>;
+  }
+
+  export interface PoolClient {
+    query(text: string, params?: unknown[]): Promise<QueryResult>;
+    release(): void;
   }
 
   export interface QueryResult {

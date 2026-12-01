@@ -1,5 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 
 // A connection string that names a real database (Neon's DATABASE_URL) is
 // treated as a remote Postgres store; anything else is a local SQLite file.
@@ -110,33 +110,58 @@ class SqliteDb implements StoreDb {
 }
 
 class PostgresStatement implements Statement {
-  constructor(private readonly text: string, private readonly pool: Pool) {}
+  constructor(private readonly text: string, private readonly owner: PostgresDb) {}
 
   async run(...params: unknown[]): Promise<{ rowCount: number }> {
-    const res = await this.pool.query(this.text, params);
+    const res = await this.owner.conn().query(this.text, params);
     return { rowCount: Number(res.rowCount ?? 0) };
   }
 
   async get(...params: unknown[]): Promise<Record<string, unknown> | undefined> {
-    const res = await this.pool.query(this.text, params);
+    const res = await this.owner.conn().query(this.text, params);
     return res.rows[0] as Record<string, unknown>;
   }
 
   async all(...params: unknown[]): Promise<Record<string, unknown>[]> {
-    const res = await this.pool.query(this.text, params);
+    const res = await this.owner.conn().query(this.text, params);
     return res.rows as Record<string, unknown>[];
   }
 }
 
 class PostgresDb implements StoreDb {
+  // BEGIN pins one pooled connection until COMMIT or ROLLBACK, so the transaction's statements share it.
+  private tx?: PoolClient;
+
   constructor(private readonly pool: Pool) {}
 
+  conn(): Pool | PoolClient {
+    return this.tx ?? this.pool;
+  }
+
   prepare(sql: string): Statement {
-    return new PostgresStatement(toPostgresSql(sql), this.pool);
+    return new PostgresStatement(toPostgresSql(sql), this);
   }
 
   async exec(sql: string): Promise<void> {
-    void this.pool.query(sql);
+    const cmd = sql.trim().toUpperCase();
+    if (cmd === "BEGIN") {
+      if (this.tx) throw new Error("transaction already open");
+      this.tx = await this.pool.connect();
+      await this.tx.query("BEGIN");
+      return;
+    }
+    if (cmd === "COMMIT" || cmd === "ROLLBACK") {
+      if (!this.tx) return;
+      const client = this.tx;
+      this.tx = undefined;
+      try {
+        await client.query(cmd);
+      } finally {
+        client.release();
+      }
+      return;
+    }
+    await this.pool.query(sql);
   }
 
   close(): void {

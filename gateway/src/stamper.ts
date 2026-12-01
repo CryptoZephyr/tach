@@ -26,7 +26,7 @@ export class Stamper {
   constructor(private readonly deps: StamperDeps) {}
 
   async enqueue(listing: Address, kind: StampKind, ticketId: Hex, leaf: Hex) {
-    await this.deps.store.db.prepare("INSERT OR IGNORE INTO pending_leaves (listing_address, kind, ticket_id, leaf) VALUES (?, ?, ?, ?)").run(listing, kind, ticketId, leaf);
+    await this.deps.store.db.prepare("INSERT INTO pending_leaves (listing_address, kind, ticket_id, leaf) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").run(listing, kind, ticketId, leaf);
   }
 
   start(intervalMs = 250) {
@@ -57,7 +57,7 @@ export class Stamper {
 
   private async anchorGroup(listing: Address, kind: StampKind) {
     const rows = (await this.deps.store.db
-      .prepare("SELECT ticket_id AS ticketId, leaf FROM pending_leaves WHERE listing_address = ? AND kind = ? ORDER BY rowid")
+      .prepare("SELECT ticket_id AS ticketId, leaf FROM pending_leaves WHERE listing_address = ? AND kind = ? ORDER BY ticket_id, leaf")
       .all(listing, kind)) as { ticketId: Hex; leaf: Hex }[];
     if (rows.length === 0) return;
 
@@ -99,7 +99,7 @@ export class Stamper {
     await db.exec("BEGIN");
     try {
       await db.prepare(
-        "INSERT OR IGNORE INTO batches (listing_address, kind, root, leaves_json, anchor_tx, anchored_block, signatures_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO batches (listing_address, kind, root, leaves_json, anchor_tx, anchored_block, signatures_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
       ).run(listing, kind, tree.root, JSON.stringify(rows.map((r) => r.leaf)), anchorTx, block, signatures ? JSON.stringify(signatures) : null, Date.now());
       rows.forEach(async (r, i) => {
         if (kind === "request") {
