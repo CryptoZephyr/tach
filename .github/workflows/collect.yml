@@ -1,0 +1,42 @@
+name: collect
+
+# Runs the seller collect bot on a schedule. Each run polls for ~4.5 minutes, then exits.
+# The next scheduled run picks up where this one stopped. Overlapping runs are not allowed.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install seller dependencies
+        run: npm ci --prefix sellers
+
+      - name: Run collect bot for the window
+        env:
+          SELLER_PRIVATE_KEY: ${{ secrets.SELLER_PRIVATE_KEY }}
+          GATEWAY_URL: https://tach-gateway.onrender.com
+          RPC_URL: https://rpc-test.qday.info
+          CHAIN_ID: "44005"
+          LISTINGS: atlas,fx
+          POLL_MS: "2000"
+        run: |
+          set +e
+          timeout 270 npm --prefix sellers run collect-bot
+          rc=$?
+          # 124 means the window ended normally, which is the expected exit.
+          if [ "$rc" -eq 124 ]; then exit 0; fi
+          exit "$rc"
