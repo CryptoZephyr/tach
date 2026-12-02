@@ -27,7 +27,17 @@ export function createApp(deps: AppDeps) {
 
   return {
     health(): Reply {
-      return { status: 200, body: { ok: true, chainId: deps.chain.chainId, listings: Object.keys(deps.registry) } };
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          chainId: deps.chain.chainId,
+          listings: Object.keys(deps.registry),
+          relayer: deps.chain.relayer
+            ? { address: deps.chain.relayer.address, gasSpentNative: deps.chain.relayer.gasSpent.wei.toString() }
+            : undefined,
+        },
+      };
     },
 
     async quote(payload: unknown, clientKey = "anon"): Promise<Reply> {

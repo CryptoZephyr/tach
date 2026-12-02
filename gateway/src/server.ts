@@ -37,7 +37,7 @@ async function readTerms(listing: Address): Promise<ListingTerms> {
 
 const app = createApp({
   registry: config.registry,
-  chain: config.chain,
+  chain: { ...config.chain, relayer: { address: chain.account.address, gasSpent: chain.gasSpent } },
   readTerms,
   store,
   limiter: new RateLimiter(config.rateLimitPerMinute),

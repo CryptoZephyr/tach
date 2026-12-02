@@ -34,6 +34,8 @@ export type ChainClients = {
   account: PrivateKeyAccount;
   /// Serializes every gateway transaction so nonces never collide.
   withLock: <T>(fn: () => Promise<T>) => Promise<T>;
+  /// Native gas spent by relayed transactions (buys, anchors), accumulated by sendAndWait. Read by /health.
+  gasSpent: { wei: bigint };
 };
 
 export function makeChainClients(args: { rpcUrl: string; chainId: number; gatewayKey: Hex }): ChainClients {
@@ -55,7 +57,14 @@ export function makeChainClients(args: { rpcUrl: string; chainId: number; gatewa
     return run;
   };
 
-  return { chainId: args.chainId, publicClient, walletClient, account, withLock };
+  return {
+    chainId: args.chainId,
+    publicClient,
+    walletClient,
+    account,
+    withLock,
+    gasSpent: { wei: 0n },
+  };
 }
 
 /// Sends a gateway transaction and waits for its receipt. Throws if the transaction reverts.
@@ -69,6 +78,7 @@ export async function sendAndWait(c: ChainClients, request: ContractCall) {
     // Bounded wait so one unmined transaction cannot hold the stamper's flush forever.
     const receipt = await c.publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
     if (receipt.status !== "success") throw new Error(`transaction reverted: ${hash}`);
+    c.gasSpent.wei += receipt.gasUsed * receipt.effectiveGasPrice;
     return { hash, receipt };
   });
 }

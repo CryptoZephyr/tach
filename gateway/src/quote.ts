@@ -62,6 +62,8 @@ export type ChainContext = {
   token: Address;
   tokenName: string;
   tokenVersion: string;
+  /// The relayer wallet that pays gas for buys and refunds, with the running gas total from sendAndWait.
+  relayer?: { address: Address; gasSpent: { wei: bigint } };
 };
 
 export function purchaseNonce(listing: Address, ticketId: Hex): Hex {
