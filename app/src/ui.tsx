@@ -75,12 +75,12 @@ export function BondBar({ terms }: { terms: Terms }) {
 }
 
 // A listing never shows a headline percentage under 30 settled tickets. It shows counts.
-export function Record({ terms }: { terms: Terms }) {
+export function Record({ terms, compact = false }: { terms: Terms; compact?: boolean }) {
   const n = terms.delivered + terms.refunded;
   return (
     <div className="sample">
       <span>{terms.delivered} collected / {terms.refunded} refunded / {n} settled</span>
-      <span>{n >= 30 ? `${Math.round((terms.delivered * 100) / n)}% on time` : "Percentage shows from 30 settled tickets."}</span>
+      {n >= 30 ? <span>{Math.round((terms.delivered * 100) / n)}% on time</span> : !compact && <span>Percentage shows from 30 settled tickets.</span>}
     </div>
   );
 }
