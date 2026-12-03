@@ -7,3 +7,8 @@ gateway.db
 gateway/.neon-dsn.txt
 gateway/probe-*
 gateway/run-neon-e2e.sh
+
+# Foundry build output
+contracts/out/
+contracts/cache/
+contracts/broadcast/
