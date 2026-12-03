@@ -84,3 +84,9 @@ textarea{font:400 1rem var(--sans);padding:10px 12px;border:1px solid var(--fg);
 .mini-steps{display:flex;gap:8px 20px;flex-wrap:wrap;list-style:none;padding:0;margin:24px 0 0;counter-reset:m}
 .mini-steps li{counter-increment:m;font-size:.875rem;color:var(--muted)}
 .mini-steps li::before{content:counter(m) ". ";font-family:var(--mono);color:var(--accent)}
+
+.skel { display: grid; gap: 12px; }
+.skel > div { height: 96px; background: linear-gradient(90deg, var(--dim) 25%, #fff 50%, var(--dim) 75%); background-size: 200% 100%; animation: skel 1.4s linear infinite; border: 1px solid var(--rule); }
+@keyframes skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel > div { animation: none; } }
+.receipts ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }

@@ -16,13 +16,14 @@ export function useHead(ms = 3000) {
 
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [state, set] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true; set((s) => ({ ...s, loading: true }));
     fn().then((data) => live && set({ data, loading: false })).catch((e) => live && set({ error: e?.shortMessage ?? e?.message ?? "Failed", loading: false }));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return state;
+  }, [...deps, tick]);
+  return { ...state, retry: () => setTick((n) => n + 1) };
 }
 
 export const Ex = ({ kind, id, children }: { kind: "tx" | "address" | "block"; id: string | number; children?: ReactNode }) => (

@@ -83,33 +83,34 @@ export type TicketView = {
 
 const boughtEvt = parseAbiItem("event Bought(bytes32 indexed ticketId, address indexed agent, uint256 price, uint64 expiresAt)");
 
-async function logsChunked(address: Address, agent: Address[] | undefined, from: bigint, to: bigint) {
+async function logsChunked(address: Address, agent: Address[] | undefined, from: bigint, to: bigint, onFail?: () => void) {
   const ranges: [bigint, bigint][] = [];
   for (let s = from; s <= to; s += 1000n) ranges.push([s, s + 999n > to ? to : s + 999n]);
   const out: { id: Hex; agent: Address; block: number }[] = [];
   for (let i = 0; i < ranges.length; i += 4) {
     const parts = await Promise.all(ranges.slice(i, i + 4).map(([a, b]) =>
-      pub.getLogs({ address, event: boughtEvt, args: agent ? { agent } : undefined, fromBlock: a, toBlock: b }).catch(() => [])));
+      pub.getLogs({ address, event: boughtEvt, args: agent ? { agent } : undefined, fromBlock: a, toBlock: b }).catch(() => { onFail?.(); return []; })));
     for (const p of parts) for (const l of p) out.push({ id: l.args.ticketId!, agent: l.args.agent!, block: Number(l.blockNumber) });
   }
   return out;
 }
 
 type GwTicket = { ticketId: Hex; requestBlock: number; deliveryBlock: number };
-export async function gatewayDelivered(id: string): Promise<GwTicket[]> {
+export async function gatewayDelivered(id: string, onFail?: () => void): Promise<GwTicket[]> {
   try {
     const r = await fetch(`${GATEWAY}/tickets?listing=${id}&stage=delivered`);
-    if (!r.ok) return [];
+    if (!r.ok) { onFail?.(); return []; }
     return ((await r.json()) as { tickets: GwTicket[] }).tickets;
-  } catch { return []; }
+  } catch { onFail?.(); return []; }
 }
 
-export async function loadTickets(meta: ListingMeta, opts: { agents?: Address[]; window?: number; limit?: number } = {}): Promise<TicketView[]> {
+export async function loadTickets(meta: ListingMeta, opts: { agents?: Address[]; window?: number; limit?: number } = {}): Promise<TicketView[] & { partial?: boolean }> {
+  let partial = false; const fail = () => { partial = true; };
   const head = Number(await pub.getBlockNumber());
   const [terms, gw, bought] = await Promise.all([
     readTerms(meta.address),
-    gatewayDelivered(meta.id),
-    logsChunked(meta.address, opts.agents, BigInt(Math.max(head - (opts.window ?? 4000), 0)), BigInt(head)),
+    gatewayDelivered(meta.id, fail),
+    logsChunked(meta.address, opts.agents, BigInt(Math.max(head - (opts.window ?? 4000), 0)), BigInt(head), fail),
   ]);
   const gwMap = new Map(gw.map((t) => [t.ticketId.toLowerCase(), t]));
   const ids = new Map<string, { id: Hex; agent?: Address; block: number }>();
@@ -123,7 +124,7 @@ export async function loadTickets(meta: ListingMeta, opts: { agents?: Address[];
     ]);
     return { t, tk, settles: Number(settles) };
   }));
-  return reads.filter((r) => r.tk[4] !== 0).map(({ t, tk, settles }) => {
+  const views = reads.filter((r) => r.tk[4] !== 0).map(({ t, tk, settles }) => {
     const g = gwMap.get(t.id.toLowerCase());
     const state = tk[4] === 2 ? "collected" : tk[4] === 3 ? "refunded" : "open";
     return {
@@ -132,6 +133,7 @@ export async function loadTickets(meta: ListingMeta, opts: { agents?: Address[];
       settlesAt: settles, head, refundOpen: state === "open" && head > settles,
     } as TicketView;
   });
+  return Object.assign(views, { partial });
 }
 export const allListingMeta = LISTINGS;
 

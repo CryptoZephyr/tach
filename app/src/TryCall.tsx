@@ -14,6 +14,24 @@ const HINT: Record<string, { label: string; placeholder: string; multiline?: boo
   lumen: { label: "Your prompt", placeholder: "Ask a short question", multiline: true, sample: "In one sentence, what is an escrow?" },
   fx: { label: "Currency pair", placeholder: "USD/EUR", sample: "USD/EUR" },
 };
+type Receipt = { listing: string; address: string; ticketId: string; at: number; outcome: "answered" | "refund" };
+const RKEY = "tach.receipts";
+const readReceipts = (): Receipt[] => { try { return JSON.parse(localStorage.getItem(RKEY) ?? "[]"); } catch { return []; } };
+const saveReceipt = (r: Receipt) => { try { localStorage.setItem(RKEY, JSON.stringify([r, ...readReceipts()].slice(0, 20))); } catch { /* storage blocked, the call itself is on chain */ } };
+
+function Receipts({ meta }: { meta: ListingMeta }) {
+  const mine = readReceipts().filter((r) => r.listing === meta.id).slice(0, 5);
+  const [states, setStates] = useState<Record<string, string>>({});
+  useEffect(() => { mine.forEach((r) => ticketState(meta.address, r.ticketId as Hex).then((st) => setStates((x) => ({ ...x, [r.ticketId]: st }))).catch(() => {})); }, [meta.id]);
+  if (!mine.length) return null;
+  return (
+    <div className="receipts" style={{ marginTop: 24 }}>
+      <h3>Your calls on this listing</h3>
+      <p className="small muted">Saved in this browser only. The tickets themselves live on the chain.</p>
+      <ul>{mine.map((r) => <li key={r.ticketId} className="mono small">ticket <a href={`${GATEWAY}/proof/${r.ticketId}`} target="_blank" rel="noreferrer">{short(r.ticketId, 8, 4)}</a> / {r.outcome === "answered" ? "answered" : "missed its promise"} / {states[r.ticketId] ?? "checking"} / {new Date(r.at).toLocaleString()}</li>)}</ul>
+    </div>
+  );
+}
 const fieldFor = (id: string) => (id === "atlas" ? "txHash" : id === "lumen" ? "prompt" : "pair");
 
 export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
@@ -67,9 +85,11 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
         const mine = gw.find((t) => t.ticketId.toLowerCase() === String(q.ticketId).toLowerCase());
         setRes({ ticketId: q.ticketId, answer: c.response, deliveryBlock: c.deliveryBlock, withinPromise: c.withinPromise, price, compensation, deliveredAt: mine ? mine.deliveryBlock - mine.requestBlock : null });
         setPhase("answered");
+        saveReceipt({ listing: meta.id, address: meta.address, ticketId: String(q.ticketId), at: Date.now(), outcome: "answered" });
       } else {
         setRes({ ticketId: q.ticketId, reason: c.error ?? `The gateway returned ${cr.status}`, price, compensation });
         setPhase("refund");
+        saveReceipt({ listing: meta.id, address: meta.address, ticketId: String(q.ticketId), at: Date.now(), outcome: "refund" });
       }
     } catch (e: any) {
       const m = e?.shortMessage ?? e?.message ?? "Something went wrong";
@@ -125,6 +145,7 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
           <div className="chain"><b>chain</b> ticket <Ex kind="address" id={meta.address}>{short(res.ticketId, 8, 4)}</Ex> / state {settled}</div>
         </article>
       )}
+      <Receipts key={phase} meta={meta} />
     </div>
   );
 }

@@ -26,7 +26,7 @@ export function Landing() {
           <h1>Pay for the call. Get your money back if it's late.</h1>
           <p className="lede">Every call runs on a clock the blockchain keeps. Your payment sits in escrow. Deliver on time and the seller is paid. Miss it and you get the price back plus compensation, with nothing to file.</p>
           <div className="row-actions">
-            <a className="btn primary lg" href="#/listings">Browse guaranteed calls</a>
+            <a className="btn primary lg" href="#/listing/atlas">Try a guaranteed call</a>
             <a className="btn lg" href="#/" onClick={(e) => { e.preventDefault(); document.getElementById("how")?.scrollIntoView({ behavior: "smooth" }); }}>See how it works</a>
           </div>
         </div>
