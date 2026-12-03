@@ -120,7 +120,7 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
       {res && phase === "refund" && (
         <article className="plate" style={{ marginTop: 24 }}>
           <div className="plate-head"><Status kind="refunded">{settled === "refunded" ? "Refunded plus compensation" : "Refund on its way"}</Status><span className="mono muted">ticket {short(res.ticketId, 8, 4)}</span></div>
-          <p style={{ margin: 0 }}>This call missed its promise. {res.reason.charAt(0).toUpperCase() + res.reason.slice(1)}.</p>
+          <p style={{ margin: 0 }}>This call missed its promise. {(res.reason ?? "").charAt(0).toUpperCase() + (res.reason ?? "").slice(1)}.</p>
           <p className="small" style={{ margin: 0 }}>You get {tusd(res.price)} tUSD8 back plus {tusd(res.compensation)} tUSD8 in compensation from the seller's bond. Nothing to file. {settled === "refunded" ? "It has landed in your wallet." : "The refund settles on its own after the collect window, about a minute."}</p>
           <div className="chain"><b>chain</b> ticket <Ex kind="address" id={meta.address}>{short(res.ticketId, 8, 4)}</Ex> / state {settled}</div>
         </article>
