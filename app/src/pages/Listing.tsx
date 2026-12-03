@@ -17,7 +17,7 @@ export function Listing({ id }: { id: string }) {
           <h1>{meta.name}</h1>
           <p className="lede" style={{ marginTop: 12 }}>{meta.line}</p>
           <div className="row-actions" style={{ marginTop: 20 }}><a className="btn primary" href="#try" onClick={(e) => { e.preventDefault(); document.getElementById("try")?.scrollIntoView({ behavior: "smooth" }); }}>Try this call</a></div>
-          <nav aria-label="Listings" className="seg" style={{ marginTop: 16 }}>{["atlas", "lumen", "fx"].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{x}</a>)}</nav>
+          <nav aria-label="Listings" className="seg" style={{ marginTop: 16 }}>{["atlas", "lumen", "fx"].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{byId(x)?.name ?? x}</a>)}</nav>
         </div>
         <div>
           {terms.error && <Note problem>Could not read the chain: {terms.error}</Note>}

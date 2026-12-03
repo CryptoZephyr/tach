@@ -97,5 +97,5 @@ textarea{font:400 1rem var(--sans);padding:10px 12px;border:1px solid var(--fg);
 
 .more{margin-top:12px;font-size:.875rem}.more summary{cursor:pointer;color:var(--muted);min-height:44px;display:flex;align-items:center}.more .kv{padding-bottom:8px}
 nav.seg{display:inline-flex;gap:0;border:1px solid var(--rule)}
-nav.seg a{padding:0 18px;min-height:44px;text-transform:capitalize;text-decoration:none}
+nav.seg a{padding:0 18px;min-height:44px;text-decoration:none}
 nav.seg a[aria-current="page"]{background:var(--ink);color:#fff;text-decoration:none}
