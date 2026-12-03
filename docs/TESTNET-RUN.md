@@ -5,7 +5,7 @@ Aevum testnet, chain 44005. Run by the owner wallet with a throwaway agent key t
 Setup
 
 - Owner deposited 2 tUSD8 into SessionVault `0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf`.
-- Test listing created through TachFactory: `0x8D76D57D227FAC7d7EcB3a9C7d7B4d9c8e985f31`. Price 1 tUSD8, promise 20 blocks, ticket lifetime 60, collect window 60, fee 3%, compensation 100%. Owner acted as seller and gateway for this run.
+- Test listing (now retired, not the live Atlas) created through TachFactory: `0x8D76D57D227FAC7d7EcB3a9C7d7B4d9c8e985f31`. Price 1 tUSD8, promise 20 blocks, ticket lifetime 60, collect window 60, fee 3%, compensation 100%. Owner acted as seller and gateway for this run.
 - Seller posted a 2 tUSD8 bond.
 - Agent session: 2 tUSD8 per call, 3 tUSD8 per day, allowlisted to the listing.
 

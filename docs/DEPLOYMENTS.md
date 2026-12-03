@@ -30,7 +30,8 @@ Created through TachFactory, seller and gateway are the same wallet. Each listin
 
 | Listing | Address | Price | Promise | Lifetime | Compensation | Fee | Bond | Tx |
 |---|---|---|---|---|---|---|---|---|
-| Atlas | 0x8D76D57D227FAC7d7EcB3a9C7d7B4d9c8e985f31 | 0.001 | 8 blocks | 60 | 100% | 3% | 1.0 | see TESTNET-RUN.md |
+| Atlas | 0x8289b94d31c6067a17c9c45ff5066194ef34ba78 | 0.001 | 10 blocks | 30 | 100% | 3% | 0.5 | created in block 4796554, tx 0x3aa1786b7d0ca5882918732d466495564e898fd2a9d9d59c9b3a98ac51bfbd77, verified on Blockscout |
+| Test listing (retired) | 0x8D76D57D227FAC7d7EcB3a9C7d7B4d9c8e985f31 | 1 | 20 blocks | 60 | 100% | 3% | 0 | used for the run in TESTNET-RUN.md, bond withdrawn, not served by the gateway |
 | FX (Frankfurter) | 0xA683eda291282A45374Bd40934A2FFf0105096f8 | 0.005 | 10 blocks | 30 | 100% | 3% | 0.5 | created in block 4545490, bond added in the same session |
 
 The FX listing guarantees timing and the response fields only. The rate is not checked against the chain.
