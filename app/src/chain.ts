@@ -1,7 +1,7 @@
 import { createPublicClient, http, parseAbi, parseAbiItem, formatUnits, type Address, type Hex } from "viem";
 import { aevum, GATEWAY, LISTINGS, type ListingMeta } from "./config";
 
-export const pub = createPublicClient({ chain: aevum, transport: http() });
+export const pub = createPublicClient({ chain: aevum, transport: http(undefined, { batch: true }) });
 
 export const guaranteeAbi = parseAbi([
   "function price() view returns (uint96)",
@@ -56,11 +56,8 @@ export type Terms = {
 };
 
 export async function readTerms(address: Address): Promise<Terms> {
-  const c = (fn: string) => ({ address, abi: guaranteeAbi, functionName: fn }) as any;
-  const r = await pub.multicall({
-    allowFailure: false,
-    contracts: ["price", "promiseBlocks", "ticketLifetime", "collectWindow", "compensationBps", "feeBps", "bond", "committed", "delivered", "refunded", "paused", "seller", "gateway"].map(c),
-  });
+  const names = ["price", "promiseBlocks", "ticketLifetime", "collectWindow", "compensationBps", "feeBps", "bond", "committed", "delivered", "refunded", "paused", "seller", "gateway"];
+  const r = await Promise.all(names.map((functionName) => pub.readContract({ address, abi: guaranteeAbi, functionName } as any)));
   return {
     price: r[0] as bigint, promise: Number(r[1]), lifetime: Number(r[2]), collectWindow: Number(r[3]), compBps: Number(r[4]), feeBps: Number(r[5]),
     bond: r[6] as bigint, committed: r[7] as bigint, delivered: Number(r[8]), refunded: Number(r[9]), paused: r[10] as boolean,
@@ -79,7 +76,7 @@ export const blocksToSeconds = (b: number) => Math.round(b * 1.02);
 
 // ---- tickets ----
 export type TicketView = {
-  id: Hex; listing: ListingMeta["id"]; listingAddress: Address; agent: Address;
+  id: Hex; listing: string; listingAddress: Address; agent: Address;
   price: bigint; compensation: bigint; state: "open" | "collected" | "refunded";
   originBlock: number; deliveredAt: number | null; promise: number; settlesAt: number; head: number; refundOpen: boolean;
 };

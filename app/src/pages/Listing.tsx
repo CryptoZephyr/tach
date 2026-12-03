@@ -23,7 +23,7 @@ export function Listing({ id }: { id: string }) {
             <div className="plate">
               <dl className="kv mono">
                 <dt>Price</dt><dd>{tusd(t.price)} tUSD8</dd>
-                <dt>Promise</dt><dd>{t.promise} blocks, about {blocksToSeconds(t.promise)} s</dd>
+                <dt>Promise</dt><dd>{t.promise} blocks, about&nbsp;{blocksToSeconds(t.promise)}&nbsp;s</dd>
                 <dt>Compensation</dt><dd>{t.compBps / 100}% of price, from the bond</dd>
                 <dt>Seller fee</dt><dd>{t.feeBps / 100}%, on collect only</dd>
                 <dt>Ticket lifetime</dt><dd>{t.lifetime} blocks</dd>

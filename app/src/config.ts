@@ -16,7 +16,7 @@ export const FACTORY: Address = "0x9fF69E75CE02389d25337cc97D49acc15b982ce3";
 export const GATEWAY_WALLET: Address = "0xB3d77D3058ee580bD28ba9C4b69281424f7eF7F0";
 
 export type ListingMeta = {
-  id: "atlas" | "lumen" | "fx";
+  id: string;
   name: string;
   address: Address;
   line: string;
