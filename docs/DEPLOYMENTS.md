@@ -26,13 +26,23 @@ forge script script/DeploySessionVault.s.sol:DeploySessionVault --rpc-url https:
 
 ## Listings (Aevum testnet, chain 44005)
 
-Created through TachFactory, seller and gateway are the same wallet. Each listing uses tUSD8.
+Created through TachFactory on 3 Dec 2026. Seller, gateway and fee recipient are the same wallet. Each listing uses tUSD8, has a 0.5 tUSD8 bond, a ticket lifetime of 30 blocks, a collect window of 30 blocks, 100% compensation and a 3% fee. All are verified on Blockscout. These are the live listings the gateway serves and the app shows. They start with an empty record.
 
-| Listing | Address | Price | Promise | Lifetime | Compensation | Fee | Bond | Tx |
-|---|---|---|---|---|---|---|---|---|
-| Atlas | 0x8289b94d31c6067a17c9c45ff5066194ef34ba78 | 0.001 | 10 blocks | 30 | 100% | 3% | 0.5 | created in block 4796554, tx 0x3aa1786b7d0ca5882918732d466495564e898fd2a9d9d59c9b3a98ac51bfbd77, verified on Blockscout |
-| Test listing (retired) | 0x8D76D57D227FAC7d7EcB3a9C7d7B4d9c8e985f31 | 1 | 20 blocks | 60 | 100% | 3% | 0 | used for the run in TESTNET-RUN.md, bond withdrawn, not served by the gateway |
-| Lumen | 0xdf0d3ef4d3e99b813940a5fcf31dc02e21f1dd1a | 0.002 | 20 blocks | 30 | 100% | 3% | 0.5 | created in block 4798084, tx 0xb3c77f970efe89ddcad71083fcd36ef2ab490eca2b6ceb466157258b5ded3283, verified on Blockscout |
-| FX (Frankfurter) | 0xA683eda291282A45374Bd40934A2FFf0105096f8 | 0.005 | 10 blocks | 30 | 100% | 3% | 0.5 | created in block 4545490, bond added in the same session |
+| Listing | Address | Price | Promise | Created | Tx |
+|---|---|---|---|---|---|
+| Atlas | 0x9F1E152e1B2feBd363B069F613aF48ff526a3c13 | 0.001 | 10 blocks | block 4806035 | 0xcae95a4eede84730f433888ca0f7d8572ffc8613a4a629c53228586bc588552a |
+| Lumen | 0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d | 0.002 | 20 blocks | block 4806041 | 0xcfa509212dbfc892778adba7fec2f7c0340214e181a3840590994507dd5b3cc6 |
+| FX (Frankfurter) | 0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5 | 0.005 | 10 blocks | block 4806055 | 0xe4edba34e42e577f78ccf54641d828044de78f176bf56c6fabdef0b94b044ee4 |
 
-The FX listing guarantees timing and the response fields only. The rate is not checked against the chain.
+The FX listing guarantees timing and the response fields only. The rate is not checked against the chain. Lumen guarantees timing and fields, not answer quality.
+
+## Retired listings
+
+These were used for development and fault tests, so their on-chain record mixes real calls with deliberate failures. They are no longer served by the gateway or shown in the app.
+
+| Listing | Address | Notes |
+|---|---|---|
+| Atlas (first) | 0x8289b94d31c6067a17c9c45ff5066194ef34ba78 | 0.001, 10 blocks, created in block 4796554 |
+| Lumen (first) | 0xdf0d3ef4d3e99b813940a5fcf31dc02e21f1dd1a | 0.002, 20 blocks, created in block 4798084 |
+| FX (first) | 0xA683eda291282A45374Bd40934A2FFf0105096f8 | 0.005, 10 blocks, created in block 4545490. 4 collected and 14 refunded, mostly deliberate fault tests |
+| Test listing | 0x8D76D57D227FAC7d7EcB3a9C7d7B4d9c8e985f31 | Used for the run in TESTNET-RUN.md, bond withdrawn |

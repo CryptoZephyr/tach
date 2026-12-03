@@ -2,7 +2,7 @@ import { useState } from "react";
 import { isAddress, parseUnits, type Address } from "viem";
 import { useWallet } from "../wallet";
 import { FACTORY, GATEWAY_WALLET, TOKEN, type ListingMeta } from "../config";
-import { erc20Abi, factoryAbi, guaranteeAbi, loadTickets, pub, readTerms, tusd, blocksToSeconds, type Terms, type TicketView } from "../chain";
+import { erc20Abi, factoryAbi, gatewayListings, guaranteeAbi, loadTickets, pub, readTerms, tusd, blocksToSeconds, type Terms, type TicketView } from "../chain";
 import { BondBar, Ex, Note, Record, Status, TicketRow, useAsync } from "../ui";
 import { Ruler } from "../Ruler";
 import { ConnectGate } from "./Gate";
@@ -13,6 +13,7 @@ export function Seller() {
   const w = useWallet();
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const served = useAsync(() => gatewayListings(), []);
   const mine = useAsync<Mine[]>(async () => {
     if (!w.account) return [];
     const addrs = await pub.readContract({ address: FACTORY, abi: factoryAbi, functionName: "listingsOf", args: [w.account] });
@@ -33,17 +34,19 @@ export function Seller() {
   return (
     <>
       <section className="hero" style={{ gridTemplateColumns: "1fr" }}>
-        <div><span className="label">Provider portal</span><h1>Promise a time. Back it with a bond.</h1>
-          <p className="lede" style={{ marginTop: 12 }}>Create a listing through the factory, post a bond, and collect when you deliver inside your promise. Miss it and the buyer is refunded plus compensation from your bond.</p></div>
+        <div><span className="eyebrow">For sellers</span><h1>Sell a call with a promise you can keep.</h1>
+          <p className="lede" style={{ marginTop: 12 }}>Set a price and a time limit in blocks, lock a bond, and get paid when you deliver inside the limit. If you miss it, the buyer is refunded and compensated from your bond. Buyers trust the bond, not your reviews.</p>
+          <ol className="mini-steps"><li>Connect your wallet</li><li>Create a listing</li><li>Lock a bond</li><li>Start selling</li></ol></div>
       </section>
       <ConnectGate w={w}>
-        <section className="block"><span className="label">01 Your listings</span>
+        <section className="block"><span className="label">1. Your listings</span>
           {mine.loading && <p className="warm">Reading your listings from the chain.</p>}
           {mine.data && mine.data.length === 0 && <Note>This wallet has no listings yet. Create one below.</Note>}
           <div className="stack">
             {mine.data?.map((m) => (
               <div className="plate" key={m.address}>
                 <div className="plate-head">{m.terms.paused ? <Status kind="late">Paused</Status> : <Status kind="on-time">Selling</Status>}<span className="mono muted"><Ex kind="address" id={m.address} /></span></div>
+                {served.data && (served.data.has(m.address.toLowerCase()) ? <p className="small" style={{ margin: 0 }}>Served by the Tach gateway. Buyers can try it from the site.</p> : <Note>Not served by the Tach gateway yet. The listing is live on chain, but the hosted gateway only forwards calls for listings its operator registers. Run your own gateway at the address you set, or ask the operator to register it.</Note>)}
                 <dl className="kv mono"><dt>Price</dt><dd>{tusd(m.terms.price)} tUSD8</dd><dt>Promise</dt><dd>{m.terms.promise} blocks</dd><dt>Compensation</dt><dd>{m.terms.compBps / 100}%</dd><dt>Fee</dt><dd>{m.terms.feeBps / 100}%</dd><dt>Gateway</dt><dd><Ex kind="address" id={m.terms.gateway} /></dd></dl>
                 <BondBar terms={m.terms} />
                 <Record terms={m.terms} />
@@ -56,7 +59,7 @@ export function Seller() {
             ))}
           </div>
         </section>
-        <section className="block" style={{ borderBottom: 0 }}><span className="label">02 Create a listing</span>
+        <section className="block" style={{ borderBottom: 0 }}><span className="label">2. Create a listing</span>
           <CreateForm busy={busy} onCreate={(p) => act("create", async () => {
             await w.send(() => w.client!.writeContract({ address: FACTORY, abi: factoryAbi, functionName: "createListing", args: [p], account: w.account!, chain: w.client!.chain }));
           })} />

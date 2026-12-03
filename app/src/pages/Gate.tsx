@@ -4,10 +4,10 @@ import { Note } from "../ui";
 import { aevum } from "../config";
 
 export function ConnectGate({ w, children }: { w: WalletState; children: ReactNode }) {
-  if (!w.hasWallet) return <section className="block"><Note problem>No browser wallet found. Install a wallet such as MetaMask, then reload.</Note></section>;
+  if (!w.hasWallet) return <section className="block"><div className="stack"><Note problem>You need a browser wallet for this page.</Note><p>A wallet holds your keys and signs what you approve. Install MetaMask or any wallet that works in your browser, add the Aevum testnet, then reload this page. You can still browse every call and its record without one.</p><div className="row-actions"><a className="btn" href="#/listings">Browse calls without a wallet</a></div></div></section>;
   if (!w.account) return (
     <section className="block"><span className="label">Wallet</span>
-      <div className="stack"><p>Connect a wallet to continue.</p><div className="row-actions"><button className="btn primary" onClick={w.connect}>Connect wallet</button></div>{w.error && <Note problem>{w.error}</Note>}</div>
+      <div className="stack"><p>Connect your wallet to continue. Tach never holds your keys.</p><div className="row-actions"><button className="btn primary" onClick={w.connect}>Connect wallet</button></div>{w.error && <Note problem>{w.error}</Note>}</div>
     </section>
   );
   if (w.chainId !== aevum.id) return (

@@ -6,12 +6,14 @@ import { Owner } from "./pages/Owner";
 import { Seller } from "./pages/Seller";
 import { Mark } from "./Mark";
 import { Ex } from "./ui";
+import { wakeGateway } from "./chain";
 import { FACTORY, GATEWAY_WALLET, TOKEN } from "./config";
 
 const route = () => (location.hash.replace(/^#/, "") || "/");
 
 export function App() {
   const [path, setPath] = useState(route());
+  useEffect(() => { void wakeGateway(); }, []);
   useEffect(() => { const f = () => { setPath(route()); window.scrollTo(0, 0); }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const seg = path.split("/").filter(Boolean);
   const cur = (p: string) => (path === p || (p !== "/" && path.startsWith(p)) ? "page" : undefined);

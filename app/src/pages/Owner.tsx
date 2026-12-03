@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { isAddress, parseAbi, parseUnits, type Address } from "viem";
 import { useWallet } from "../wallet";
 import { LISTINGS, TOKEN } from "../config";
-import { erc20Abi, loadTickets, pub, tusd, vaultAbi, type TicketView } from "../chain";
+import { erc20Abi, findVaults, loadTickets, pub, sessionAgents, tusd, vaultAbi, type TicketView } from "../chain";
 import { VAULT_BYTECODE } from "../vaultBytecode";
 import { Ex, Note, Status, TicketRow, useHead } from "../ui";
 import { ConnectGate } from "./Gate";
@@ -24,7 +24,18 @@ export function Owner() {
   const [tick, setTick] = useState(0);
   const refresh = () => setTick((n) => n + 1);
 
-  useEffect(() => { if (w.account) setStore(load(w.account)); }, [w.account]);
+  const [looking, setLooking] = useState(false);
+  const [win, setWin] = useState(4000);
+  useEffect(() => {
+    if (!w.account) return;
+    const saved = load(w.account);
+    setStore(saved);
+    if (saved.vault) return;
+    // Nothing stored in this browser. Look for a vault this wallet deployed, using its own transaction history.
+    let live = true; setLooking(true);
+    findVaults(w.account).then((v) => { if (live && v[0]) { const n = { vault: v[0].vault, from: v[0].block, agents: [] as Address[] }; setStore(n); save(w.account!, n); } }).finally(() => live && setLooking(false));
+    return () => { live = false; };
+  }, [w.account]);
   const persist = (v: { vault?: Address; from?: number; agents: Address[] }) => { setStore(v); if (w.account) save(w.account, v); };
   const vault = store.vault;
 
@@ -33,11 +44,12 @@ export function Owner() {
     if (!vault) return;
     let live = true;
     (async () => {
-      const [b, logs] = await Promise.all([
+      const h = head ?? Number(await pub.getBlockNumber());
+      const [b, logged] = await Promise.all([
         pub.readContract({ address: TOKEN, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
-        pub.getContractEvents({ address: vault, abi: vaultAbi, eventName: "SessionSet", fromBlock: BigInt(Math.max((store.from ?? (head ?? 0) - 900), 0)), toBlock: store.from && head ? BigInt(Math.min(store.from + 999, head)) : undefined }).catch(() => []),
+        sessionAgents(vault, store.from ?? h - 30000, h).catch(() => [] as Address[]),
       ]);
-      const agents = [...new Set([...store.agents, ...logs.map((l: any) => l.args.agent as Address)])];
+      const agents = [...new Set([...store.agents, ...logged])];
       const rows: Sess[] = await Promise.all(agents.map(async (agent) => {
         const [s, rem, ...al] = await Promise.all([
           pub.readContract({ address: vault, abi: vaultAbi, functionName: "sessions", args: [agent] }),
@@ -46,12 +58,12 @@ export function Owner() {
         ]);
         return { agent, active: s[0], perCall: s[1], daily: s[2], expiresAt: Number(s[3]), remaining: rem as bigint, allowed: LISTINGS.filter((_, i) => al[i]).map((l) => l.name) };
       }));
-      const t = agents.length ? (await Promise.all(LISTINGS.map((l) => loadTickets(l, { agents, limit: 20, window: 4000 }).catch(() => [])))).flat().sort((a, b) => b.originBlock - a.originBlock) : [];
+      const t = agents.length ? (await Promise.all(LISTINGS.map((l) => loadTickets(l, { agents, limit: 30, window: win }).catch(() => [])))).flat().sort((a, b) => b.originBlock - a.originBlock) : [];
       if (live) { setBal(b as bigint); setSessions(rows); setTickets(t); }
     })().catch(() => {});
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, tick, store.agents.length]);
+  }, [vault, tick, store.agents.length, win]);
 
   const act = useCallback(async (name: string, fn: () => Promise<void>) => { setBusy(name); try { await fn(); refresh(); } catch { /* shown by wallet error */ } finally { setBusy(null); } }, []);
 
@@ -74,14 +86,15 @@ export function Owner() {
   return (
     <>
       <section className="hero" style={{ gridTemplateColumns: "1fr" }}>
-        <div><span className="label">Owner app</span><h1>Fund an agent. Cap it. Stop it.</h1>
-          <p className="lede" style={{ marginTop: 12 }}>A vault holds tUSD8 for your agent keys. Each key can draw one listing's price per call, inside the caps you set. Revoke takes effect on the next draw.</p></div>
+        <div><span className="eyebrow">Dashboard</span><h1>Let an agent spend. You set the limits.</h1>
+          <p className="lede" style={{ marginTop: 12 }}>Put tUSD8 in a spending vault, give each agent its own key with a cap per call and per day, and cut it off the moment you want. Every call your agent buys shows up here with its clock.</p>
+          <ol className="mini-steps"><li>Connect your wallet</li><li>Create a vault</li><li>Add funds</li><li>Add an agent key</li></ol></div>
       </section>
       <ConnectGate w={w}>
         {!vault ? (
-          <section className="block"><span className="label">01 Vault</span>
+          <section className="block"><span className="label">1. Your vault</span>
             <div className="stack">
-              <p>You have no vault on this wallet yet. Creating one deploys a SessionVault from your wallet. You pay a small amount of native gas for that.</p>
+              {looking ? <p className="warm">Looking for a vault on this wallet...</p> : <p>You have no vault on this wallet yet. Creating one takes one transaction from your wallet and a little network gas. Only you can move the money in it.</p>}
               <div className="row-actions"><button className="btn primary" disabled={!!busy} onClick={createVault}>{busy === "create" ? "Creating..." : "Create a vault"}</button></div>
               <label className="fld">Or use a vault you already own
                 <input type="text" placeholder="0x..." value={paste} onChange={(e) => setPaste(e.target.value.trim())} /></label>
@@ -94,7 +107,7 @@ export function Owner() {
           </section>
         ) : (
           <>
-            <section className="block"><span className="label">01 Vault</span>
+            <section className="block"><span className="label">1. Your vault</span>
               <div className="grid two">
                 <div className="plate"><dl className="kv mono"><dt>Vault</dt><dd><Ex kind="address" id={vault} /></dd><dt>Balance</dt><dd>{tusd(bal)} tUSD8</dd></dl>
                   <div className="chain"><b>chain</b> block {head ?? "..."}</div></div>
@@ -103,7 +116,7 @@ export function Owner() {
               </div>
             </section>
 
-            <section className="block"><span className="label">02 Agent keys and caps</span>
+            <section className="block"><span className="label">2. Agent keys and limits</span>
               <div className="grid two">
                 <div className="stack">{sessions.length === 0 && <Note>No agent keys yet. Add one on the right.</Note>}
                   {sessions.map((s) => {
@@ -129,17 +142,18 @@ export function Owner() {
               </div>
             </section>
 
-            <section className="block"><span className="label">03 Totals</span>
+            <section className="block"><span className="label">3. Totals</span>
               <div className="grid three">
                 <div><div className="big">{tusd(totals.spent)}</div><div className="label">Spent, tUSD8</div></div>
                 <div><div className="big">{tusd(totals.back)}</div><div className="label">Refunded, tUSD8</div></div>
                 <div><div className="big">{tusd(totals.comp)}</div><div className="label">Compensation earned, tUSD8</div></div>
               </div>
-              <p className="small muted" style={{ marginTop: 12 }}>Counted from your agent keys' tickets in the last 4000 blocks. Each figure comes from chain data.</p>
+              <p className="small muted" style={{ marginTop: 12 }}>Counted from your agent keys' tickets in the last {win} blocks. Each figure comes from chain data.</p>
             </section>
 
-            <section className="block" style={{ borderBottom: 0 }}><span className="label">04 Call feed</span>
-              {tickets.length === 0 ? <Note>No calls from your agent keys in the last 4000 blocks.</Note> : <div className="stack">{tickets.map((t) => <TicketRow key={t.id} t={t} />)}</div>}
+            <section className="block" style={{ borderBottom: 0 }}><span className="label">4. Call feed</span>
+              {tickets.length === 0 ? <Note>No calls from your agent keys in the last {win} blocks, about {Math.round(win / 60)} minutes.</Note> : <div className="stack">{tickets.map((t) => <TicketRow key={t.id} t={t} />)}</div>}
+              {win < 40000 && <div className="row-actions" style={{ marginTop: 16 }}><button className="btn" onClick={() => setWin((n) => n + 4000)}>Look further back</button></div>}
             </section>
           </>
         )}

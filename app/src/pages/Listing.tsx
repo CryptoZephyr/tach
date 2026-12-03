@@ -1,6 +1,7 @@
 import { byId } from "../config";
 import { readTerms, loadTickets, tusd, blocksToSeconds } from "../chain";
 import { BondBar, Ex, Note, Record, TicketRow, useAsync } from "../ui";
+import { TryCall } from "../TryCall";
 
 export function Listing({ id }: { id: string }) {
   const meta = byId(id);
@@ -37,6 +38,8 @@ export function Listing({ id }: { id: string }) {
           )}
         </div>
       </section>
+
+      {t && <section className="block"><TryCall meta={meta} terms={t} /></section>}
 
       <section className="block"><span className="label">What this listing checks</span>
         <div className="grid two">

@@ -1,5 +1,5 @@
 import { createPublicClient, http, parseAbi, parseAbiItem, formatUnits, type Address, type Hex } from "viem";
-import { aevum, GATEWAY, LISTINGS, type ListingMeta } from "./config";
+import { aevum, EXPLORER, GATEWAY, LISTINGS, TOKEN, type ListingMeta } from "./config";
 
 export const pub = createPublicClient({ chain: aevum, transport: http(undefined, { batch: true }) });
 
@@ -134,3 +134,66 @@ export async function loadTickets(meta: ListingMeta, opts: { agents?: Address[];
   });
 }
 export const allListingMeta = LISTINGS;
+
+// ---- gateway helpers ----
+export async function wakeGateway() {
+  // Fire and forget. The gateway wakes the sellers behind each listing, so the first real call is not refunded for a cold start.
+  try { await fetch(`${GATEWAY}/warm`, { signal: AbortSignal.timeout(90_000) }); } catch { /* the page still works, the first call may be slow */ }
+}
+export async function listingReady(id: string): Promise<boolean> {
+  // The gateway checks that the seller behind this listing is awake. A sleeping seller starts waking on the first check.
+  try { const r = await fetch(`${GATEWAY}/ready?listing=${id}`, { signal: AbortSignal.timeout(15000) }); return r.ok && ((await r.json()) as { ready: boolean }).ready; } catch { return false; }
+}
+export async function gatewayListings(): Promise<Set<string>> {
+  try {
+    const r = await fetch(`${GATEWAY}/listings`);
+    if (!r.ok) return new Set();
+    return new Set(((await r.json()) as { listings: { address: string }[] }).listings.map((l) => l.address.toLowerCase()));
+  } catch { return new Set(); }
+}
+
+// ---- vault discovery without browser storage ----
+// The vault was deployed by the owner, so it sits in the wallet's own transaction history on the explorer.
+export async function findVaults(owner: Address): Promise<{ vault: Address; block: number }[]> {
+  const out: { vault: Address; block: number }[] = [];
+  let url: string | null = `${EXPLORER}/api/v2/addresses/${owner}/transactions?filter=from`;
+  for (let page = 0; url && page < 6; page++) {
+    const r: Response = await fetch(url).catch(() => null as never);
+    if (!r || !r.ok) break;
+    const j = (await r.json()) as { items: { created_contract?: { hash: string } | null; block_number?: number; block?: number }[]; next_page_params?: Record<string, string | number> | null };
+    for (const t of j.items) {
+      const c = t.created_contract?.hash as Address | undefined;
+      if (!c) continue;
+      try {
+        const [o, tok] = await Promise.all([
+          pub.readContract({ address: c, abi: vaultAbi, functionName: "owner" }),
+          pub.readContract({ address: c, abi: parseAbi(["function token() view returns (address)"]), functionName: "token" }),
+        ]);
+        if (o.toLowerCase() === owner.toLowerCase() && tok.toLowerCase() === TOKEN.toLowerCase()) out.push({ vault: c, block: Number(t.block_number ?? t.block ?? 0) });
+      } catch { /* not a vault */ }
+    }
+    url = j.next_page_params ? `${EXPLORER}/api/v2/addresses/${owner}/transactions?filter=from&${new URLSearchParams(Object.entries(j.next_page_params).map(([k, v]) => [k, String(v)]))}` : null;
+  }
+  return out;
+}
+
+const sessionSetEvt = parseAbiItem("event SessionSet(address indexed agent, uint96 perCallCap, uint96 dailyCap, uint64 expiresAt)");
+export async function sessionAgents(vault: Address, from: number, head: number): Promise<Address[]> {
+  const start = Math.max(from, head - 30000);
+  const ranges: [bigint, bigint][] = [];
+  for (let s = start; s <= head; s += 1000) ranges.push([BigInt(s), BigInt(Math.min(s + 999, head))]);
+  const found = new Set<Address>();
+  for (let i = 0; i < ranges.length; i += 6) {
+    const parts = await Promise.all(ranges.slice(i, i + 6).map(([a, b]) => pub.getLogs({ address: vault, event: sessionSetEvt, fromBlock: a, toBlock: b }).catch(() => [])));
+    for (const p of parts) for (const l of p) found.add(l.args.agent as Address);
+  }
+  return [...found];
+}
+
+export async function ticketState(listing: Address, id: Hex): Promise<"open" | "collected" | "refunded"> {
+  const t = await pub.readContract({ address: listing, abi: guaranteeAbi, functionName: "tickets", args: [id] });
+  return t[4] === 2 ? "collected" : t[4] === 3 ? "refunded" : "open";
+}
+export async function tokenBalance(a: Address): Promise<bigint> {
+  return pub.readContract({ address: TOKEN, abi: erc20Abi, functionName: "balanceOf", args: [a] });
+}

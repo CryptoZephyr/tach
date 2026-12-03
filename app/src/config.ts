@@ -27,21 +27,21 @@ export type ListingMeta = {
 
 export const LISTINGS: ListingMeta[] = [
   {
-    id: "atlas", name: "Atlas", address: "0x8289b94d31c6067a17c9c45ff5066194ef34ba78",
+    id: "atlas", name: "Atlas", address: "0x9F1E152e1B2feBd363B069F613aF48ff526a3c13",
     line: "Explains an Aevum transaction, checked against the chain.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present", "The transaction facts match the chain"],
     notGuaranteed: "Anything outside the transaction facts the gateway can check.",
     input: "A transaction hash",
   },
   {
-    id: "lumen", name: "Lumen", address: "0xdf0d3ef4d3e99b813940a5fcf31dc02e21f1dd1a",
+    id: "lumen", name: "Lumen", address: "0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d",
     line: "A model reply to a short prompt, through SERV.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present"],
     notGuaranteed: "Answer quality. A late or malformed reply is refunded. A wrong or weak reply is not.",
     input: "A prompt of up to 2000 characters",
   },
   {
-    id: "fx", name: "FX", address: "0xA683eda291282A45374Bd40934A2FFf0105096f8",
+    id: "fx", name: "FX", address: "0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5",
     line: "The ECB reference exchange rate, through Frankfurter.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present"],
     notGuaranteed: "The rate itself. It is not checked against the chain.",

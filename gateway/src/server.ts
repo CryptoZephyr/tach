@@ -116,6 +116,18 @@ createServer(async (req, res) => {
       }
       return send(200, { ok: true, waking: woke });
     }
+    // Is the seller behind this listing awake right now? The app holds the Buy button until it is, so a cold seller
+    // never costs a buyer a refund. Each check starts the wake-up if the seller is asleep.
+    if (req.method === "GET" && url.pathname === "/ready") {
+      const spec = config.registry[url.searchParams.get("listing") ?? ""];
+      if (!spec) return send(404, { error: "unknown listing" });
+      let ready = false;
+      try {
+        const u = new URL(spec.sellerUrl);
+        ready = u.hostname === "127.0.0.1" || u.hostname === "localhost" || (await fetch(`${u.origin}/health`, { signal: AbortSignal.timeout(4000) })).ok;
+      } catch { ready = false; }
+      return send(200, { listing: spec.id, ready });
+    }
     if (req.method === "GET" && url.pathname === "/listings") {
       return send(200, { listings: Object.values(config.registry).map((s) => ({ id: s.id, address: s.address, description: s.description })) });
     }
