@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tach design system</title>
+<meta name="description" content="Tokens and components for Tach, a money-back guarantee for paid agent calls on Aevum.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/InstrumentSans-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/MartianMono-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css">
+<style>
+header.top{display:flex;justify-content:space-between;align-items:center;padding:20px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:12px;align-items:center;font-weight:600}.brand svg{width:32px;height:32px}
+section{padding:48px 0;border-bottom:1px solid var(--line)}
+section>.label{margin-bottom:16px;display:block}
+.grid{display:grid;gap:24px}@media(min-width:720px){.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:repeat(3,1fr)}}
+.sw{border:1px solid var(--line);display:grid}.sw i{height:64px;display:block}.sw div{padding:10px 12px;display:grid;gap:2px}
+.row{display:grid;gap:8px;padding:20px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 8px 8px 0;border-top:1px solid var(--line);font-weight:400;vertical-align:top}
+.logos{display:flex;gap:16px;flex-wrap:wrap}.tile{display:grid;place-items:center;width:160px;height:160px;border:1px solid var(--line)}.tile svg{width:96px;height:96px}
+.tile.d{background:#0C0E10}.tile.m{background:var(--bg)}
+.small{display:flex;gap:16px;align-items:end;margin-top:16px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.lede{font-size:1.25rem;line-height:1.4;max-width:34ch;margin-top:20px}
+.m16{width:16px;height:16px}.m24{width:24px;height:24px}.m32{width:32px;height:32px}.m48{width:48px;height:48px}.m96{width:96px;height:96px}</style></head><body>
+<div class="wrap">
+<header class="top"><div class="brand"><svg class="m32" viewBox="0 0 48 48" role="img" aria-label="Tach"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="var(--fg)"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="var(--accent)"/></svg><span>Tach</span></div><div class="ctl" style="margin:0"><button class="btn" id="th">Theme: auto</button></div></header>
+
+<section style="padding-top:72px"><span class="label">Design system / revision 3</span>
+<h1>Money back, measured in blocks.</h1>
+<p class="lede">The ruler is the product. Ticks are real blocks. The Needle marks the promise. Nothing moves unless a block arrives.</p></section>
+
+<section><span class="label">01 Mark</span>
+<div class="logos"><div class="tile"><svg class="m96" viewBox="0 0 48 48" role="img" aria-label="Tach"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="var(--fg)"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="var(--accent)"/></svg></div><div class="tile d" data-force="dark"><svg viewBox="0 0 48 48" role="img" aria-label="Tach on dark"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="#EFF0EE"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="#FF7A52"/></svg></div><div class="tile"><svg viewBox="0 0 48 48" role="img" aria-label="Tach mono"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="#0E1113"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="#0E1113"/></svg></div></div>
+<div class="small"><svg class="m16" viewBox="0 0 48 48" role="img" aria-label="Tach"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="var(--fg)"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="var(--accent)"/></svg> <svg class="m24" viewBox="0 0 48 48" role="img" aria-label="Tach"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="var(--fg)"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="var(--accent)"/></svg> <svg class="m32" viewBox="0 0 48 48" role="img" aria-label="Tach"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="var(--fg)"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="var(--accent)"/></svg> <svg class="m48" viewBox="0 0 48 48" role="img" aria-label="Tach"><path d="M2.66 24.11 Q2.00 23.45 2.66 22.79L16.74 8.71 Q17.40 8.05 18.06 8.71L22.24 12.89 Q22.90 13.55 22.24 14.21L12.56 23.89 Q11.90 24.55 12.56 25.21L17.84 30.49 Q18.50 31.15 19.16 30.49L28.84 20.81 Q29.50 20.15 30.16 20.81L32.14 22.79 Q32.80 23.45 32.14 24.11L18.06 38.19 Q17.40 38.85 16.74 38.19Z" fill="var(--fg)"/><path d="M45.34 23.89 Q46.00 24.55 45.34 25.21L31.26 39.29 Q30.60 39.95 29.94 39.29L25.76 35.11 Q25.10 34.45 25.76 33.79L35.44 24.11 Q36.10 23.45 35.44 22.79L30.16 17.51 Q29.50 16.85 28.84 17.51L19.16 27.19 Q18.50 27.85 17.84 27.19L15.86 25.21 Q15.20 24.55 15.86 23.89L29.94 9.81 Q30.60 9.15 31.26 9.81Z" fill="var(--accent)"/></svg> <span class="mono" style="color:var(--muted)">16 / 24 / 32 / 48 px</span></div>
+<p style="margin-top:16px">Two interlocked links on a 14 unit grid, turned 45 degrees. Ink link and Needle link. Clear space is one link slot on every side. Never recolor, outline or animate it.</p></section>
+
+<section><span class="label">02 Color, with measured contrast</span>
+<div class="grid three" id="sw"></div>
+<table style="margin-top:24px" id="ct"><thead><tr><th class="label">Pair</th><th class="label">Ratio</th><th class="label">Use</th></tr></thead><tbody></tbody></table>
+<p style="margin-top:16px">Refunds are calm and Ink. There is no red anywhere. A Problem state uses Needle Deep, and only for things the user must act on.</p></section>
+
+<section><span class="label">03 Type</span>
+<div class="grid two"><div><h1 style="font-size:3rem">Instrument Sans</h1><p>Display and body. Tabular numbers on. Weights 400 to 700.</p><p style="font-size:1.5rem;font-weight:600">0.002 tUSD8 / 20 blocks</p></div>
+<div><div class="mono" style="font-size:1.5rem">Martian Mono 4796554</div><p class="mono" style="margin-top:12px;overflow-wrap:anywhere">0x3aa1786b7d0ca5882918732d466495564e898fd2a9d9d59c9b3a98ac51bfbd77</p><p class="label">Labels, block numbers, hashes. Slashed zero.</p></div></div>
+<table style="margin-top:24px"><tbody>
+<tr><td class="label">Display</td><td style="font-size:3.75rem;line-height:1;font-weight:600;letter-spacing:-.015em">60/60</td></tr>
+<tr><td class="label">Title</td><td style="font-size:1.5rem;font-weight:600">24/28</td></tr>
+<tr><td class="label">Body</td><td>16/25, measure 64ch</td></tr>
+<tr><td class="label">Mono</td><td class="mono">12/17 uppercase labels, 0.06em</td></tr></tbody></table></section>
+
+<section><span class="label">04 Block Ruler states</span><div id="states"></div>
+<div class="ctl"><button class="btn primary" id="blk">Add a block</button><button class="btn" id="rst">Reset</button></div>
+<p class="mono" id="live" style="color:var(--muted);margin-top:12px"></p></section>
+
+<section><span class="label">05 Components</span>
+<div class="grid two">
+<div class="plate"><div class="status on-time">On time</div>
+<dl class="mono"><dt>Ticket</dt><dd>0x91c4...e07a</dd><dt>Listing</dt><dd>Lumen</dd><dt>Price</dt><dd>0.002 tUSD8</dd><dt>Promise</dt><dd>20 blocks</dd><dt>Delivered</dt><dd>block 4799254</dd></dl>
+<div class="chain"><b>chain</b> request 4799240 / delivery 4799254 / collected 4799258</div></div>
+<div class="plate"><div class="status refunded">Refunded</div>
+<dl class="mono"><dt>Ticket</dt><dd>0x5be2...19d3</dd><dt>Listing</dt><dd>FX</dd><dt>Paid back</dt><dd>0.005 tUSD8</dd><dt>Compensation</dt><dd>0.005 tUSD8</dd></dl>
+<div class="chain"><b>chain</b> request 4790102 / promise 10 / refund 4790143</div></div></div>
+<div class="grid two" style="margin-top:24px"><div class="bond"><div class="label">Bond held 0.5 / open exposure 0.04</div><div class="bond-track"><div class="bond-fill" style="width:100%;opacity:.14"></div><div class="bond-open" style="width:8%"></div></div></div>
+<div style="display:grid;gap:12px"><div class="status waiting">Waiting</div><div class="status late">Late</div><div class="status problem">Problem, needs you</div><span class="sample">3 collected / 1 refunded / 4 tickets. Percentages appear from 30.</span></div></div></section>
+
+<section style="border:0"><span class="label">06 Banned</span>
+<p>Gradients, glass, glows, drop shadows, red for refunds, a terminal look, stock illustrations, cards inside cards, emoji, and any motion that is not a block arriving.</p></section>
+</div>
+<script type="module">
+import {renderRuler,describe} from "./ruler.js";
+const S=[
+ ["Waiting",{promise:10,settle:40,elapsed:4,deliveredAt:null,refunded:false}],
+ ["On time, seller collects",{promise:20,settle:50,elapsed:14,deliveredAt:14,refunded:false}],
+ ["Late, refund open to anyone",{promise:10,settle:40,elapsed:13,deliveredAt:13,refunded:true}],
+ ["Never delivered, refunded",{promise:10,settle:40,elapsed:10,deliveredAt:null,refunded:true}],
+ ["Refused before payment",{promise:10,settle:40,elapsed:0,refused:true}]];
+const host=document.getElementById("states");
+for(const [n,s] of S){const r=document.createElement("div");r.className="row";r.innerHTML=`<div class="label">${n}</div><div></div>`;host.append(r);renderRuler(r.lastChild,s);}
+const demo=document.createElement("div");demo.className="row";demo.innerHTML='<div class="label">Live, one tick per click</div><div></div>';host.append(demo);
+let live;const reset=()=>{live={promise:10,settle:40,elapsed:0,deliveredAt:null,refunded:false};draw()};
+const draw=()=>{renderRuler(demo.lastChild,live);document.getElementById("live").textContent=describe(live)};
+document.getElementById("blk").onclick=()=>{live.elapsed++;if(live.elapsed===7)live.deliveredAt=7;if(live.elapsed>=live.settle)return;draw()};
+document.getElementById("rst").onclick=reset;reset();
+// color tokens with live contrast
+const css=getComputedStyle(document.documentElement);const L=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const cr=(a,b)=>{const x=L(a),y=L(b);return ((Math.max(x,y)+.05)/(Math.min(x,y)+.05)).toFixed(2)};
+const P=[["Pale","#EFF0EE","Page"],["Ink","#0E1113","Text, frame, refund"],["Needle","#C8330A","Promise limit, links"],["Needle Deep","#A82A06","Problem text"],["Paid","#13693F","On time"],["Graphite","#565B60","Metadata"],["Dim","#E2E4E1","Wash"],["Rule","#D3D6D3","Hairlines"]];
+document.getElementById("sw").innerHTML=P.map(([n,h,u])=>`<div class="sw"><i style="background:${h}"></i><div><b>${n}</b><span class="mono">${h}</span><span class="label">${u}</span></div></div>`).join("");
+const pairs=[["Ink on Pale","#0E1113","#EFF0EE","Body"],["Graphite on Pale","#565B60","#EFF0EE","Metadata"],["Needle on Pale","#C8330A","#EFF0EE","Marks and large text"],["Needle Deep on Pale","#A82A06","#EFF0EE","Problem text"],["Paid on Pale","#13693F","#EFF0EE","On time text"],["Pale on Night","#EFF0EE","#0C0E10","Dark body"],["Needle Light on Night","#FF7A52","#0C0E10","Dark accent"],["Paid Light on Night","#5FD08F","#0C0E10","Dark on time"],["Graphite Light on Night","#9AA0A6","#0C0E10","Dark metadata"]];
+document.querySelector("#ct tbody").innerHTML=pairs.map(([n,a,b,u])=>{const r=cr(a,b);return `<tr><td>${n}</td><td class="mono">${r}${r>=7?" AAA":r>=4.5?" AA":" large only"}</td><td>${u}</td></tr>`}).join("");
+// preview-only theme switch
+const modes=["auto","light","dark"];let m=0;const b=document.getElementById("th");
+b.onclick=()=>{m=(m+1)%3;const t=modes[m];t==="auto"?document.documentElement.removeAttribute("data-theme"):document.documentElement.setAttribute("data-theme",t);b.textContent="Theme: "+t};
+</script></body></html>
