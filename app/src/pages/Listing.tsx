@@ -6,7 +6,7 @@ export function Listing({ id }: { id: string }) {
   const meta = byId(id);
   const terms = useAsync(() => (meta ? readTerms(meta.address) : Promise.reject(new Error("Unknown listing"))), [id]);
   const tickets = useAsync(() => (meta ? loadTickets(meta, { limit: 10 }) : Promise.resolve([])), [id]);
-  if (!meta) return <section className="block"><Note problem>No listing called {id}.</Note></section>;
+  if (!meta) return <section className="block"><h1>Listing not found</h1><Note problem>No listing called {id}.</Note><p><a href="#/listings">Browse the catalog</a></p></section>;
   const t = terms.data;
   return (
     <>
