@@ -199,3 +199,17 @@ export async function ticketState(listing: Address, id: Hex): Promise<"open" | "
 export async function tokenBalance(a: Address): Promise<bigint> {
   return pub.readContract({ address: TOKEN, abi: erc20Abi, functionName: "balanceOf", args: [a] });
 }
+
+export type Stats = { calls: number; onTime: number; refunded: number; volume: bigint; returned: bigint; bonds: bigint; products: number };
+export async function readStats(): Promise<Stats> {
+  const { LISTINGS } = await import("./config");
+  const all = await Promise.all(LISTINGS.map((l) => readTerms(l.address)));
+  let onTime = 0, refunded = 0, volume = 0n, returned = 0n, bonds = 0n;
+  for (const t of all) {
+    onTime += t.delivered; refunded += t.refunded;
+    volume += BigInt(t.delivered + t.refunded) * t.price;
+    returned += BigInt(t.refunded) * (t.price + (t.price * BigInt(t.compBps)) / 10_000n);
+    bonds += t.bond;
+  }
+  return { calls: onTime + refunded, onTime, refunded, volume, returned, bonds, products: all.length };
+}

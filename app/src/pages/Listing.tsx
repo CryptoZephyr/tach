@@ -1,6 +1,6 @@
 import { byId } from "../config";
 import { readTerms, loadTickets, tusd, blocksToSeconds } from "../chain";
-import { BondBar, Ex, Note, Record, TicketRow, useAsync } from "../ui";
+import { BondBar, Ex, Note, Record, CallRow, useAsync } from "../ui";
 import { TryCall } from "../TryCall";
 
 export function Listing({ id }: { id: string }) {
@@ -49,12 +49,12 @@ export function Listing({ id }: { id: string }) {
         </div>
       </section>
 
-      <section className="block" id="recent" style={{ borderBottom: 0 }}><span className="label">Recent tickets</span>
+      <section className="block" id="recent" style={{ borderBottom: 0 }}><span className="label">Recent calls</span>
         {tickets.loading && <div className="skel" aria-busy="true"><div /><div /><div /><p className="warm small muted">Reading tickets from the chain and the gateway. The gateway can take up to a minute to wake.</p></div>}
         {tickets.error && <div className="stack"><Note problem>Could not load tickets: {tickets.error}. Nothing is lost. The record above is read straight from the contract.</Note><div className="row-actions"><button className="btn" onClick={tickets.retry}>Try again</button></div></div>}
         {tickets.data?.partial && <div className="stack"><Note problem>Some of the record could not be read just now, so this list may be missing tickets. That does not mean there are none.</Note><div className="row-actions"><button className="btn" onClick={tickets.retry}>Try again</button></div></div>}
         {tickets.data && !tickets.data.partial && tickets.data.length === 0 && <Note>No tickets in the last 4000 blocks (about 70 minutes) and none delivered through the gateway. The counts above cover the full history.</Note>}
-        <div className="stack">{tickets.data?.map((x) => <TicketRow key={x.id} t={x} />)}</div>
+        <div className="stack">{tickets.data?.map((x) => <CallRow key={x.id} t={x} />)}</div>
       </section>
     </>
   );

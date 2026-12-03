@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { pub, short, tusd, type TicketView, type Terms } from "./chain";
-import { EXPLORER } from "./config";
+import { pub, short, tusd, blocksToSeconds, type TicketView, type Terms } from "./chain";
+import { EXPLORER, byId } from "./config";
 import { Ruler } from "./Ruler";
 
 export function useHead(ms = 3000) {
@@ -95,3 +95,30 @@ export function Record({ terms, compact = false }: { terms: Terms; compact?: boo
 export const Note = ({ children, problem }: { children: ReactNode; problem?: boolean }) => (
   <p className={problem ? "problem-note" : "small muted"} role={problem ? "alert" : undefined}>{children}</p>
 );
+
+const ago = (blocks: number) => { const s = Math.round(blocks * 1.02); return s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+
+export function callSentence(t: TicketView, name: string) {
+  const prom = blocksToSeconds(t.promise);
+  if (t.state === "refunded") return `${name} call missed its ${prom} s promise. The buyer got ${tusd(t.price + t.compensation)} tUSD8 back.`;
+  if (t.refundOpen) return `${name} call missed its ${prom} s promise. A refund is waiting and anyone can trigger it.`;
+  if (t.deliveredAt != null) return `${name} call answered in ${blocksToSeconds(t.deliveredAt)} s, promise was ${prom} s. ${t.state === "collected" ? "Seller paid." : "Waiting for the seller to collect."}`;
+  if (t.state === "collected") return `${name} call answered inside its ${prom} s promise. Seller paid.`;
+  return `${name} call in progress. It has ${prom} s to deliver.`;
+}
+
+export function CallRow({ t }: { t: TicketView }) {
+  const meta = byId(t.listing);
+  const ok = t.state === "collected" || (t.state === "open" && t.deliveredAt != null && t.deliveredAt <= t.promise);
+  const bad = t.state === "refunded" || t.refundOpen;
+  return (
+    <article className={`callrow ${bad ? "bad" : ok ? "ok" : "wait"}`}>
+      <span className="callmark" aria-hidden="true" />
+      <div className="calltext">
+        <p>{callSentence(t, meta?.name ?? t.listing)}</p>
+        <div className="mono small muted">{ago(Math.max(t.head - t.originBlock, 0))} / ticket <Ex kind="address" id={t.listingAddress}>{short(t.id, 8, 4)}</Ex></div>
+        <details className="more"><summary>Show the timeline</summary><TicketRow t={t} /></details>
+      </div>
+    </article>
+  );
+}

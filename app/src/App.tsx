@@ -4,6 +4,8 @@ import { Listings } from "./pages/Listings";
 import { Listing } from "./pages/Listing";
 import { Owner } from "./pages/Owner";
 import { Seller } from "./pages/Seller";
+import { Start } from "./pages/Start";
+import { Live } from "./pages/Live";
 import { Mark } from "./Mark";
 import { Ex } from "./ui";
 import { wakeGateway } from "./chain";
@@ -22,6 +24,8 @@ export function App() {
   else if (seg[0] === "listings") page = <Listings />;
   else if (seg[0] === "app") page = <Owner />;
   else if (seg[0] === "sell") page = <Seller />;
+  else if (seg[0] === "start") page = <Start />;
+  else if (seg[0] === "live") page = <Live />;
   else page = <Landing />;
   return (
     <>
@@ -30,9 +34,10 @@ export function App() {
         <a className="brand" href="#/"><Mark /> <span>Tach</span></a>
         <nav aria-label="Main">
           <a href="#/listings" aria-current={path.startsWith("/listing") ? "page" : undefined}>Calls</a>
-          <a href="#/app" aria-current={cur("/app")}>Dashboard</a>
-          <a href="#/sell" aria-current={cur("/sell")}>For sellers</a>
-          <a className="btn primary nav-cta" href="#/listings">Browse calls</a>
+          <a href="#/live" aria-current={cur("/live")}>Live</a>
+          <a href="#/app" aria-current={cur("/app")}>My agents</a>
+          <a href="#/sell" aria-current={cur("/sell")}>Sell</a>
+          <a className="btn primary go nav-cta" href="#/start">Start here</a>
         </nav>
       </header>
       <main>{page}</main>
@@ -40,12 +45,12 @@ export function App() {
       <footer className="hero-footer">
         <div className="wrap">
           <div className="foot-hero">
-            <h2>Every call has a clock.</h2>
-            <p>Buy guaranteed calls for your agents, or back your own with a bond.</p>
-            <div className="row-actions"><a className="btn light lg" href="#/listings">Browse guaranteed calls</a><a className="btn ghost lg" href="#/sell">Sell a call</a></div>
+            <h2>Make one call. Watch the clock.</h2>
+            <p>It takes about three minutes, and a refund needs no paperwork.</p>
+            <div className="row-actions"><a className="btn light go lg" href="#/start">Start here</a><a className="btn ghost lg" href="#/sell">Sell a call</a></div>
           </div>
           <div className="foot-cols">
-            <div><div className="label">Product</div><a href="#/listings">Calls</a><a href="#/app">Dashboard</a><a href="#/sell">For sellers</a></div>
+            <div><div className="label">Product</div><a href="#/start">Start here</a><a href="#/listings">Calls</a><a href="#/live">Live numbers</a><a href="#/app">My agents</a><a href="#/sell">Sell a call</a></div>
             <div><div className="label">Learn</div><a href="#/">How it works</a><a href="#/listing/lumen">What is not guaranteed</a></div>
             <div><div className="label">Proof</div><Ex kind="address" id={FACTORY}>Factory contract</Ex><Ex kind="address" id={TOKEN}>tUSD8 token</Ex><Ex kind="address" id={GATEWAY_WALLET}>Gateway wallet</Ex></div>
           </div>

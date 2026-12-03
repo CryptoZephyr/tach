@@ -4,7 +4,7 @@ import { useWallet } from "../wallet";
 import { LISTINGS, TOKEN } from "../config";
 import { erc20Abi, findVaults, loadTickets, pub, sessionAgents, tusd, vaultAbi, type TicketView } from "../chain";
 import { VAULT_BYTECODE } from "../vaultBytecode";
-import { Ex, Note, Status, TicketRow, useHead } from "../ui";
+import { Ex, Note, Status, CallRow, useHead } from "../ui";
 import { ConnectGate } from "./Gate";
 
 type Sess = { agent: Address; active: boolean; perCall: bigint; daily: bigint; expiresAt: number; remaining: bigint; allowed: string[] };
@@ -86,47 +86,47 @@ export function Owner() {
   const live = sessions.some((x) => x.active && x.expiresAt * 1000 > Date.now());
   const steps: Step[] = [
     { label: "Connect your wallet", done: !!w.account, hint: "Use the button below.", target: "top" },
-    { label: "Create a vault", done: !!vault, hint: "One transaction. Only you can move the money in it.", target: "vault" },
-    { label: "Add funds", done: bal > 0n, hint: "Deposit a little tUSD8 for your agent to spend.", target: "vault" },
-    { label: "Add an agent key", done: live, hint: "Give one agent a cap per call and per day.", target: "agents" },
-    { label: "See its first call", done: tickets.length > 0, hint: "Your agent buys a call and it appears in the feed.", target: "feed" },
+    { label: "Create an agent budget", done: !!vault, hint: "One transaction. Only you can move the money in it.", target: "vault" },
+    { label: "Add tUSD8", done: bal > 0n, hint: "Deposit a little tUSD8 for your agent to spend.", target: "vault" },
+    { label: "Let an agent spend", done: live, hint: "Give one agent a cap per call and per day.", target: "agents" },
+    { label: "Watch its first call", done: tickets.length > 0, hint: "Your agent buys a call and it appears in the feed.", target: "feed" },
   ];
   return (
     <>
       <section className="hero" style={{ gridTemplateColumns: "1fr" }}>
-        <div><span className="eyebrow">Dashboard</span><h1>Let an agent spend. You set the limits.</h1>
-          <p className="lede" style={{ marginTop: 12 }}>Put tUSD8 in a spending vault, give each agent its own key with a cap per call and per day, and cut it off the moment you want. Every call your agent buys shows up here with its clock.</p>
+        <div><span className="eyebrow">My agents</span><h1>Give your agent an allowance.</h1>
+          <p className="lede" style={{ marginTop: 12 }}>Your AI agent needs money to buy calls. Here you put tUSD8 in a budget only you control, then let each agent spend a little of it. You pick the limit per call and per day, and you can switch an agent off at any time.</p>
           <Checklist steps={steps} /></div>
       </section>
       <ConnectGate w={w}>
         {!vault ? (
-          <section className="block" id="vault"><span className="label">1. Your vault</span>
+          <section className="block" id="vault"><span className="label">1. Your agent budget</span>
             <div className="stack">
-              {looking ? <p className="warm">Looking for a vault on this wallet...</p> : <p>You have no vault on this wallet yet. Creating one takes one transaction from your wallet and a little network gas. Only you can move the money in it.</p>}
-              <div className="row-actions"><button className="btn primary" disabled={!!busy} onClick={createVault}>{busy === "create" ? "Creating..." : "Create a vault"}</button></div>
-              <label className="fld">Or use a vault you already own
+              {looking ? <p className="warm">Looking for your agent budget...</p> : <p>You have no agent budget yet. It is a small contract that holds the tUSD8 your agents may spend. Creating it takes one transaction. Only you can move the money in it.</p>}
+              <div className="row-actions"><button className="btn primary" disabled={!!busy} onClick={createVault}>{busy === "create" ? "Creating..." : "Create an agent budget"}</button></div>
+              <label className="fld">Or use a budget you already own
                 <input type="text" placeholder="0x..." value={paste} onChange={(e) => setPaste(e.target.value.trim())} /></label>
               <div className="row-actions"><button className="btn" disabled={!isAddress(paste)} onClick={() => act("use", async () => {
                 const owner = await pub.readContract({ address: paste as Address, abi: vaultAbi, functionName: "owner" });
-                if (owner.toLowerCase() !== w.account!.toLowerCase()) throw new Error("That vault belongs to another wallet");
+                if (owner.toLowerCase() !== w.account!.toLowerCase()) throw new Error("That budget belongs to another wallet");
                 persist({ vault: paste as Address, agents: [] });
-              })}>Use this vault</button></div>
+              })}>Use this budget</button></div>
             </div>
           </section>
         ) : (
           <>
-            <section className="block" id="vault"><span className="label">1. Your vault</span>
+            <section className="block" id="vault"><span className="label">1. Your agent budget</span>
               <div className="grid two">
-                <div className="plate"><dl className="kv mono"><dt>Vault</dt><dd><Ex kind="address" id={vault} /></dd><dt>Balance</dt><dd>{tusd(bal)} tUSD8</dd></dl>
+                <div className="plate"><dl className="kv mono"><dt>Budget address</dt><dd><Ex kind="address" id={vault} /></dd><dt>Balance</dt><dd>{tusd(bal)} tUSD8</dd></dl>
                   <div className="chain"><b>chain</b> block {head ?? "..."}</div></div>
                 <MoveMoney busy={busy} onDeposit={(v) => act("dep", async () => { await ensureAllowance(vault, v); await w.send(() => w.client!.writeContract({ address: vault, abi: vaultAbi, functionName: "deposit", args: [v], account: w.account!, chain: w.client!.chain })); })}
                   onWithdraw={(v) => act("wd", async () => { await w.send(() => w.client!.writeContract({ address: vault, abi: vaultAbi, functionName: "withdraw", args: [v], account: w.account!, chain: w.client!.chain })); })} />
               </div>
             </section>
 
-            <section className="block" id="agents"><span className="label">2. Agent keys and limits</span>
+            <section className="block" id="agents"><span className="label">2. Who can spend it</span>
               <div className="grid two">
-                <div className="stack">{sessions.length === 0 && <Note>No agent keys yet. Add one on the right.</Note>}
+                <div className="stack">{sessions.length === 0 && <Note>No agent has an allowance yet. Add one on the right.</Note>}
                   {sessions.map((s) => {
                     const expired = s.expiresAt * 1000 < Date.now();
                     return (
@@ -150,17 +150,17 @@ export function Owner() {
               </div>
             </section>
 
-            <section className="block"><span className="label">3. Totals</span>
+            <section className="block"><span className="label">3. What it has spent</span>
               <div className="grid three">
                 <div><div className="big">{tusd(totals.spent)}</div><div className="label">Spent, tUSD8</div></div>
                 <div><div className="big">{tusd(totals.back)}</div><div className="label">Refunded, tUSD8</div></div>
                 <div><div className="big">{tusd(totals.comp)}</div><div className="label">Compensation earned, tUSD8</div></div>
               </div>
-              <p className="small muted" style={{ marginTop: 12 }}>Counted from your agent keys' tickets in the last {win} blocks. Each figure comes from chain data.</p>
+              <p className="small muted" style={{ marginTop: 12 }}>Counted from your agents' calls in the last {win} blocks. Each figure comes from chain data.</p>
             </section>
 
-            <section className="block" id="feed" style={{ borderBottom: 0 }}><span className="label">4. Call feed</span>
-              {tickets.length === 0 ? <Note>No calls from your agent keys in the last {win} blocks, about {Math.round(win / 60)} minutes.</Note> : <div className="stack">{tickets.map((t) => <TicketRow key={t.id} t={t} />)}</div>}
+            <section className="block" id="feed" style={{ borderBottom: 0 }}><span className="label">4. Calls your agents made</span>
+              {tickets.length === 0 ? <Note>No calls from your agents in the last {win} blocks, about {Math.round(win / 60)} minutes.</Note> : <div className="stack">{tickets.map((t) => <CallRow key={t.id} t={t} />)}</div>}
               {win < 40000 && <div className="row-actions" style={{ marginTop: 16 }}><button className="btn" onClick={() => setWin((n) => n + 4000)}>Look further back</button></div>}
             </section>
           </>
@@ -190,8 +190,8 @@ function SessionForm({ busy, onSubmit }: { busy: string | null; onSubmit: (f: { 
   const ok = isAddress(agent) && Number(per) > 0 && Number(day) >= Number(per) && Number(hours) > 0 && sel.length > 0;
   return (
     <form className="f" onSubmit={(e) => e.preventDefault()}>
-      <h3>Add or change an agent key</h3>
-      <label className="fld">Agent address<input type="text" placeholder="0x..." value={agent} onChange={(e) => setAgent(e.target.value.trim())} /></label>
+      <h3>Give an agent an allowance</h3>
+      <label className="fld">Agent wallet address<input type="text" placeholder="0x..." value={agent} onChange={(e) => setAgent(e.target.value.trim())} /></label>
       <label className="fld">Per call cap, tUSD8<input type="text" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></label>
       <label className="fld">Daily cap, tUSD8<input type="text" inputMode="decimal" value={day} onChange={(e) => setDay(e.target.value)} /></label>
       <label className="fld">Expires in, hours<input type="text" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} /></label>

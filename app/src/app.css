@@ -99,3 +99,86 @@ textarea{font:400 1rem var(--sans);padding:10px 12px;border:1px solid var(--fg);
 nav.seg{display:inline-flex;gap:0;border:1px solid var(--rule)}
 nav.seg a{padding:0 18px;min-height:44px;text-decoration:none}
 nav.seg a[aria-current="page"]{background:var(--ink);color:#fff;text-decoration:none}
+
+/* ===== Round 2: buttons, colour regions, live panel ===== */
+:root{--needle-light:#FF7A52;--ink-2:#171B1E;--ink-line:#2A2F33;--ease:cubic-bezier(.2,.7,.2,1)}
+
+/* Animated buttons. A needle sweeps across on hover, the arrow slides, the press sinks. */
+.btn{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1.5px solid var(--ink);border-radius:0;background:var(--bg);color:var(--ink);font:600 .9375rem var(--sans);letter-spacing:-.005em;transition:color .28s var(--ease),transform .12s var(--ease),box-shadow .28s var(--ease),border-color .28s var(--ease);text-decoration:none}
+.btn::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .38s var(--ease)}
+.btn:hover{background:var(--bg);color:#fff}
+.btn:hover::before{transform:scaleX(1)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.primary::before{background:var(--needle)}
+.btn.primary:hover{background:var(--ink);opacity:1;border-color:var(--needle);box-shadow:4px 4px 0 var(--ink)}
+.btn:active:not([disabled]){transform:translate(1px,1px) scale(.985);box-shadow:none}
+.btn.go::after{content:"";width:1.1em;height:1em;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M0 6h17M12 1l5 5-5 5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M0 6h17M12 1l5 5-5 5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .3s var(--ease)}
+.btn.go:hover::after{transform:translateX(5px)}
+.btn[disabled],.btn.dim{opacity:.4;cursor:not-allowed;pointer-events:none}
+.btn.light{background:#fff;color:var(--ink);border-color:#fff}
+.btn.light::before{background:var(--needle)}.btn.light:hover{background:#fff;color:#fff;border-color:var(--needle);box-shadow:4px 4px 0 #fff}
+.btn.ghost{background:transparent;color:#fff;border-color:#6A7076}.btn.ghost::before{background:#fff}.btn.ghost:hover{background:transparent;color:var(--ink);border-color:#fff}
+.nav-cta{min-height:42px;padding:8px 18px}
+.btn.lg{min-height:54px;padding:14px 26px;font-size:1.0625rem}
+.linklike{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.btn,.btn::before,.btn.go::after{transition:none}.btn.go:hover::after{transform:none}.pulse{animation:none}}
+
+/* Ink band: the 30%. Needle is only ever the 10%: the live dot, the active step, the sweep. */
+.band{background:var(--ink);color:#fff;padding:72px 0;margin:0 calc(50% - 50vw);position:relative}
+.band::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:repeating-linear-gradient(90deg,#3A4045 0 1px,transparent 1px 16px);-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent)}
+.band .label{color:#9AA0A6}.band h2.sec{color:#fff}.band p{color:#B9BEC2}.band h3{color:#fff;font-size:1.375rem}
+.band .steps3 .n{font:500 2.25rem var(--mono);color:var(--needle-light);margin-bottom:14px;letter-spacing:-.04em}
+.band .grid{gap:40px}
+
+/* Live panel */
+.live{background:var(--ink);color:#fff;padding:22px 22px 18px;display:grid;gap:18px;position:relative}
+.live::after{content:"";position:absolute;left:22px;right:22px;bottom:0;height:6px;background:repeating-linear-gradient(90deg,#3A4045 0 1px,transparent 1px 12px)}
+.live-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;font:500 .75rem var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.live-tag{display:inline-flex;align-items:center;gap:8px;color:#fff}
+.pulse{width:8px;height:8px;background:var(--needle-light);border-radius:50%;display:inline-block;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,122,82,.6)}50%{box-shadow:0 0 0 7px rgba(255,122,82,0)}}
+.live-block{color:#9AA0A6;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--ink-line);border:1px solid var(--ink-line)}
+.stat{background:var(--ink);padding:16px 14px;min-width:0}
+.stat-n{font:500 clamp(1.75rem,4.5vw,2.5rem)/1 var(--mono);letter-spacing:-.05em;font-variant-numeric:tabular-nums;min-height:1em}
+.stat-l{font-weight:600;margin-top:8px;font-size:.9375rem;line-height:1.25}
+.stat-note{color:#9AA0A6;font-size:.8125rem;margin-top:2px}
+.skel-line{display:inline-block;width:3ch;height:.8em;background:#2A2F33;animation:skel 1.4s linear infinite;vertical-align:middle}
+.live-foot{margin:0 0 6px;color:#9AA0A6;font-size:.8125rem;max-width:none}
+.live-err{margin:0;color:#FFB59E;font-size:.875rem}
+
+/* Plain-language call rows */
+.callrow{display:grid;grid-template-columns:14px 1fr;gap:16px;padding:18px 0;border-top:1px solid var(--line)}
+.callrow:last-child{border-bottom:1px solid var(--line)}
+.callmark{width:10px;height:10px;margin-top:8px;border-radius:50%;background:var(--muted)}
+.callrow.ok .callmark{background:var(--paid)}.callrow.bad .callmark{background:var(--ink);border-radius:0}
+.callrow.wait .callmark{background:transparent;border:2px solid var(--muted)}
+.calltext p{margin:0 0 4px;font-size:1.0625rem;max-width:60ch}
+.calltext .more{margin-top:6px}.calltext .more>.plate{margin-top:10px}
+
+/* Walkthrough */
+.walk{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:0;max-width:640px}
+.walk li{display:grid;grid-template-columns:44px 1fr;gap:16px;padding:22px 0;border-top:1px solid var(--line)}
+.walk li:last-child{border-bottom:1px solid var(--line)}
+.walk-n{width:36px;height:36px;display:grid;place-items:center;border:1.5px solid var(--muted);font:600 .9375rem var(--mono);color:var(--muted)}
+.walk h3{font-size:1.25rem;margin-bottom:6px}.walk p{margin:0 0 10px;color:var(--muted)}
+.walk li.done .walk-n{background:var(--paid);border-color:var(--paid);color:#fff}
+.walk li.now .walk-n{background:var(--ink);border-color:var(--needle);color:#fff;box-shadow:3px 3px 0 var(--needle)}
+.walk li.now h3{color:var(--ink)}
+
+/* First-time strip */
+.start-strip{display:flex;gap:24px 40px;justify-content:space-between;align-items:center;flex-wrap:wrap;background:var(--dim);margin:0 calc(50% - 50vw);padding:44px calc(50vw - 50%);border:0}
+.start-strip>div:first-child{max-width:46ch}
+
+/* Distinct section rhythm: ruler ticks instead of plain hairlines on key breaks */
+section.block>.label::before{content:"";display:inline-block;width:28px;height:7px;margin-right:10px;vertical-align:middle;background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 7px)}
+.hero-xl h1{font-size:clamp(2.75rem,7.2vw,5.25rem);max-width:11ch}
+.eyebrow{display:inline-flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:22px;height:2px;background:var(--needle)}
+@media(min-width:960px){.hero-xl{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+html,body{overflow-x:clip}
+
+.strip{background:var(--dim);margin:0 calc(50% - 50vw);padding:48px 0}
+.strip-in{max-width:1040px;margin:0 auto;padding:0 16px;display:flex;gap:24px 40px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+@media(min-width:720px){.strip-in{padding:0 32px}}
+.strip-in>div:first-child{max-width:46ch}
