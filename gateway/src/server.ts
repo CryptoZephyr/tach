@@ -24,10 +24,18 @@ const verifyBatch =
 const stamper = new Stamper({ store, chain, signRoot: signer?.sign, verifyBatch });
 if (config.stamperEnabled) stamper.start(250);
 // Collect delivered tickets and refund unproven ones from inside the gateway. SETTLE=off disables it, for example
-// when a separate collect bot and watcher are running.
+// when a separate collect bot and watcher are running. SETTLER_PRIVATE_KEY gives the settler its own wallet, so its
+// transactions never share a nonce with the stamper or with an outside bot that uses the gateway wallet. Collect and
+// refund are open to anyone, so any funded key can settle.
+let settler: Settler | undefined;
+let settlerChain = chain;
 if (config.stamperEnabled && process.env.SETTLE !== "off") {
   const budget = BigInt(process.env.SETTLE_GAS_BUDGET_WEI ?? "500000000000000000"); // 0.5 native, per process
-  new Settler({ store, chain, pollMs: Number(process.env.SETTLE_POLL_MS ?? 2000), gasBudgetWei: budget }).start();
+  if (process.env.SETTLER_PRIVATE_KEY) {
+    settlerChain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: process.env.SETTLER_PRIVATE_KEY as `0x${string}` });
+  }
+  settler = new Settler({ store, chain: settlerChain, pollMs: Number(process.env.SETTLE_POLL_MS ?? 2000), gasBudgetWei: budget });
+  settler.start();
 }
 
 async function readTerms(listing: Address): Promise<ListingTerms> {
@@ -90,7 +98,26 @@ createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/health") {
       const r = app.health();
-      return send(r.status, r.body);
+      const body = r.body as Record<string, unknown>;
+      if (settler) body.settler = { address: settlerChain.account.address, ...settler.counts, gasSpentNative: settlerChain.gasSpent.wei.toString() };
+      return send(r.status, body);
+    }
+    // The public app calls this when a page opens. It wakes the sellers behind each listing, which sleep on the free
+    // plan, so the first real call is not refunded for a cold start. It reveals nothing and costs nothing.
+    if (req.method === "GET" && url.pathname === "/warm") {
+      const woke: string[] = [];
+      for (const spec of Object.values(config.registry)) {
+        try {
+          const u = new URL(spec.sellerUrl);
+          if (u.hostname === "127.0.0.1" || u.hostname === "localhost") continue;
+          woke.push(spec.id);
+          void fetch(`${u.origin}/health`, { signal: AbortSignal.timeout(90_000) }).catch(() => {});
+        } catch { /* a bad seller URL is ignored here, the call path reports it */ }
+      }
+      return send(200, { ok: true, waking: woke });
+    }
+    if (req.method === "GET" && url.pathname === "/listings") {
+      return send(200, { listings: Object.values(config.registry).map((s) => ({ id: s.id, address: s.address, description: s.description })) });
     }
     if (req.method === "GET" && url.pathname.startsWith("/proof/")) {
       const r = await app.proof(url.pathname.slice("/proof/".length));
