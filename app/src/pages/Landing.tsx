@@ -38,7 +38,7 @@ export function Landing() {
       </section>
 
       <section className="facts" aria-label="At a glance">
-        <div><div className="fact">{promise} blocks</div><p>The promise on our fastest product, about {blocksToSeconds(promise)} seconds.</p></div>
+        <div><div className="fact">About {blocksToSeconds(promise)} seconds</div><p>The promise on our fastest product, {promise} blocks on the chain clock.</p></div>
         <div><div className="fact">Up to 100%</div><p>Compensation on top of your refund, paid from the seller's bond.</p></div>
         <div><div className="fact">0 claims</div><p>Nothing to file. Missed promises refund themselves.</p></div>
       </section>

@@ -16,6 +16,7 @@ export function Listing({ id }: { id: string }) {
           <span className="label">Listing</span>
           <h1>{meta.name}</h1>
           <p className="lede" style={{ marginTop: 12 }}>{meta.line}</p>
+          <div className="row-actions" style={{ marginTop: 20 }}><a className="btn primary" href="#try" onClick={(e) => { e.preventDefault(); document.getElementById("try")?.scrollIntoView({ behavior: "smooth" }); }}>Try this call</a></div>
           <nav aria-label="Listings" style={{ marginTop: 16 }}>{["atlas", "lumen", "fx"].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{x}</a>)}</nav>
         </div>
         <div>
@@ -48,7 +49,7 @@ export function Listing({ id }: { id: string }) {
         </div>
       </section>
 
-      <section className="block" style={{ borderBottom: 0 }}><span className="label">Recent tickets</span>
+      <section className="block" id="recent" style={{ borderBottom: 0 }}><span className="label">Recent tickets</span>
         {tickets.loading && <p className="warm">Reading tickets from the chain and the gateway. The gateway can take up to a minute to wake.</p>}
         {tickets.error && <Note problem>{tickets.error}</Note>}
         {tickets.data && tickets.data.length === 0 && <Note>No tickets in the last 4000 blocks (about 70 minutes) and none delivered through the gateway. The counts above cover the full history.</Note>}

@@ -80,7 +80,7 @@ export function Record({ terms, compact = false }: { terms: Terms; compact?: boo
   return (
     <div className="sample">
       <span>{terms.delivered} collected / {terms.refunded} refunded / {n} settled</span>
-      {n >= 30 ? <span>{Math.round((terms.delivered * 100) / n)}% on time</span> : !compact && <span>Percentage shows from 30 settled tickets.</span>}
+      {n >= 30 ? <span>{Math.round((terms.delivered * 100) / n)}% on time</span> : !compact && <span>A percentage appears after 30 settled calls.</span>}
     </div>
   );
 }
