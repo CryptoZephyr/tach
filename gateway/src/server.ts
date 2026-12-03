@@ -5,6 +5,7 @@ import { makeChainClients, LISTING_ABI } from "./chain.ts";
 import { loadConfig } from "./config.ts";
 import { RateLimiter } from "./ratelimit.ts";
 import { makeRootSigner, verifyMldsaOnChain } from "./signing.ts";
+import { Settler } from "./settle.ts";
 import { Stamper } from "./stamper.ts";
 import { Store } from "./store.ts";
 import type { ListingTerms } from "./quote.ts";
@@ -22,6 +23,12 @@ const verifyBatch =
     : undefined;
 const stamper = new Stamper({ store, chain, signRoot: signer?.sign, verifyBatch });
 if (config.stamperEnabled) stamper.start(250);
+// Collect delivered tickets and refund unproven ones from inside the gateway. SETTLE=off disables it, for example
+// when a separate collect bot and watcher are running.
+if (config.stamperEnabled && process.env.SETTLE !== "off") {
+  const budget = BigInt(process.env.SETTLE_GAS_BUDGET_WEI ?? "500000000000000000"); // 0.5 native, per process
+  new Settler({ store, chain, pollMs: Number(process.env.SETTLE_POLL_MS ?? 2000), gasBudgetWei: budget }).start();
+}
 
 async function readTerms(listing: Address): Promise<ListingTerms> {
   const c = chain.publicClient;
