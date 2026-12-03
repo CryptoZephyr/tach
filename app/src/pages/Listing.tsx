@@ -1,0 +1,56 @@
+import { byId } from "../config";
+import { readTerms, loadTickets, tusd, blocksToSeconds } from "../chain";
+import { BondBar, Ex, Note, Record, TicketRow, useAsync } from "../ui";
+
+export function Listing({ id }: { id: string }) {
+  const meta = byId(id);
+  const terms = useAsync(() => (meta ? readTerms(meta.address) : Promise.reject(new Error("Unknown listing"))), [id]);
+  const tickets = useAsync(() => (meta ? loadTickets(meta, { limit: 10 }) : Promise.resolve([])), [id]);
+  if (!meta) return <section className="block"><Note problem>No listing called {id}.</Note></section>;
+  const t = terms.data;
+  return (
+    <>
+      <section className="hero" style={{ paddingBottom: 40 }}>
+        <div>
+          <span className="label">Listing</span>
+          <h1>{meta.name}</h1>
+          <p className="lede" style={{ marginTop: 12 }}>{meta.line}</p>
+          <nav aria-label="Listings" style={{ marginTop: 16 }}>{["atlas", "lumen", "fx"].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{x}</a>)}</nav>
+        </div>
+        <div>
+          {terms.error && <Note problem>Could not read the chain: {terms.error}</Note>}
+          {t && (
+            <div className="plate">
+              <dl className="kv mono">
+                <dt>Price</dt><dd>{tusd(t.price)} tUSD8</dd>
+                <dt>Promise</dt><dd>{t.promise} blocks, about {blocksToSeconds(t.promise)} s</dd>
+                <dt>Compensation</dt><dd>{t.compBps / 100}% of price, from the bond</dd>
+                <dt>Seller fee</dt><dd>{t.feeBps / 100}%, on collect only</dd>
+                <dt>Ticket lifetime</dt><dd>{t.lifetime} blocks</dd>
+                <dt>Input</dt><dd>{meta.input}</dd>
+                <dt>Contract</dt><dd><Ex kind="address" id={meta.address} /></dd>
+                {t.paused && <><dt>Status</dt><dd>Paused by the seller</dd></>}
+              </dl>
+              <BondBar terms={t} />
+              <Record terms={t} />
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="block"><span className="label">What this listing checks</span>
+        <div className="grid two">
+          <div><h3>Guaranteed</h3><ul>{meta.guarantee.map((g) => <li key={g}>{g}</li>)}</ul></div>
+          <div><h3>Not guaranteed</h3><p>{meta.notGuaranteed}</p></div>
+        </div>
+      </section>
+
+      <section className="block" style={{ borderBottom: 0 }}><span className="label">Recent tickets</span>
+        {tickets.loading && <p className="warm">Reading tickets from the chain and the gateway. The gateway can take up to a minute to wake.</p>}
+        {tickets.error && <Note problem>{tickets.error}</Note>}
+        {tickets.data && tickets.data.length === 0 && <Note>No tickets in the last 4000 blocks (about 70 minutes) and none delivered through the gateway. The counts above cover the full history.</Note>}
+        <div className="stack">{tickets.data?.map((x) => <TicketRow key={x.id} t={x} />)}</div>
+      </section>
+    </>
+  );
+}

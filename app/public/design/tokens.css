@@ -1,25 +1,15 @@
-/* Tach design tokens. Light is designed first. Dark follows prefers-color-scheme. */
+/* Tach design tokens. White theme only. */
 @font-face{font-family:"Instrument Sans";src:url("fonts/InstrumentSans-var.woff2") format("woff2");font-weight:400 700;font-stretch:75% 100%;font-display:swap}
 @font-face{font-family:"Martian Mono";src:url("fonts/MartianMono-var.woff2") format("woff2");font-weight:100 800;font-stretch:75% 112.5%;font-display:swap}
 
 :root{
-  --pale:#EFF0EE; --ink:#0E1113; --needle:#C8330A; --needle-deep:#A82A06;
-  --paid:#13693F; --graphite:#565B60; --dim:#E2E4E1; --rule:#D3D6D3;
+  --pale:#FFFFFF; --ink:#0E1113; --needle:#C8330A; --needle-deep:#A82A06;
+  --paid:#13693F; --graphite:#565B60; --dim:#F2F3F1; --rule:#DADDDA;
   --bg:var(--pale); --fg:var(--ink); --muted:var(--graphite); --line:var(--rule); --wash:var(--dim);
   --accent:var(--needle); --problem:var(--needle-deep); --ok:var(--paid);
   --sans:"Instrument Sans",system-ui,sans-serif; --mono:"Martian Mono",ui-monospace,monospace;
   --u:8px; --measure:64ch; --hair:1px;
   color-scheme:light;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#0C0E10; --fg:var(--pale); --muted:#9AA0A6; --line:#262A2E; --wash:#171A1D;
-    --accent:#FF7A52; --problem:#FF7A52; --ok:#5FD08F; color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0C0E10; --fg:var(--pale); --muted:#9AA0A6; --line:#262A2E; --wash:#171A1D;
-  --accent:#FF7A52; --problem:#FF7A52; --ok:#5FD08F; color-scheme:dark;
 }
 
 *{box-sizing:border-box}

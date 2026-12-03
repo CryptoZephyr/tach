@@ -69,14 +69,25 @@ function readBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
+// The public app reads this gateway from the browser. It holds no cookies and no secrets, so any origin may call it.
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+};
+
 createServer(async (req, res) => {
   const send = (status: number, body: unknown) => {
-    res.writeHead(status, { "content-type": "application/json" });
+    res.writeHead(status, { "content-type": "application/json", ...CORS });
     res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
   };
   const client = req.socket.remoteAddress ?? "anon";
   const url = new URL(req.url ?? "/", "http://x");
   try {
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, CORS);
+      return res.end();
+    }
     if (req.method === "GET" && url.pathname === "/health") {
       const r = app.health();
       return send(r.status, r.body);

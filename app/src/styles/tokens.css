@@ -1,0 +1,76 @@
+/* Tach design tokens. White theme only. */
+@font-face{font-family:"Instrument Sans";src:url("/fonts/InstrumentSans-var.woff2") format("woff2");font-weight:400 700;font-stretch:75% 100%;font-display:swap}
+@font-face{font-family:"Martian Mono";src:url("/fonts/MartianMono-var.woff2") format("woff2");font-weight:100 800;font-stretch:75% 112.5%;font-display:swap}
+
+:root{
+  --pale:#FFFFFF; --ink:#0E1113; --needle:#C8330A; --needle-deep:#A82A06;
+  --paid:#13693F; --graphite:#565B60; --dim:#F2F3F1; --rule:#DADDDA;
+  --bg:var(--pale); --fg:var(--ink); --muted:var(--graphite); --line:var(--rule); --wash:var(--dim);
+  --accent:var(--needle); --problem:var(--needle-deep); --ok:var(--paid);
+  --sans:"Instrument Sans",system-ui,sans-serif; --mono:"Martian Mono",ui-monospace,monospace;
+  --u:8px; --measure:64ch; --hair:1px;
+  color-scheme:light;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.55 var(--sans);font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.1;margin:0}
+h1{font-size:clamp(2.25rem,6vw,3.75rem)} h2{font-size:1.5rem} h3{font-size:1rem}
+p{margin:0 0 1em;max-width:var(--measure)}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.mono,.label{font-family:var(--mono);font-size:.75rem;letter-spacing:.02em;font-variant-numeric:slashed-zero}
+.label{text-transform:uppercase;color:var(--muted);letter-spacing:.06em}
+.rule{border:0;border-top:var(--hair) solid var(--line);margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+@media(min-width:720px){.wrap{padding:0 32px}}
+
+/* Status words. Text carries the meaning, color only reinforces. */
+.status{font:500 .75rem/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;display:inline-flex;gap:.5em;align-items:center}
+.status::before{content:"";width:.6em;height:.6em;border:1.5px solid currentColor;border-radius:50%}
+.status.on-time{color:var(--ok)} .status.on-time::before{background:currentColor}
+.status.waiting{color:var(--muted)}
+.status.late{color:var(--muted)}
+.status.refunded{color:var(--fg)} .status.refunded::before{background:currentColor;border-radius:0}
+.status.problem{color:var(--problem)} .status.problem::before{border-radius:0;transform:rotate(45deg)}
+
+/* Ticket plate: one thin frame, mono metadata, no card shadow. */
+.plate{border:var(--hair) solid var(--fg);padding:16px;display:grid;gap:12px}
+.plate dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+.plate dt{color:var(--muted)} .plate dd{margin:0;text-align:right;overflow-wrap:anywhere}
+
+/* Bond bar: bond held vs compensation exposure. */
+.bond{display:grid;gap:6px}
+.bond-track{height:8px;background:var(--wash);border:var(--hair) solid var(--line);position:relative}
+.bond-fill{position:absolute;inset:0 auto 0 0;background:var(--fg)}
+.bond-open{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,var(--fg) 0 2px,transparent 2px 4px);opacity:.55}
+
+/* Chain line: the one-line receipt under every ticket. */
+.chain{font:400 .75rem/1.4 var(--mono);color:var(--muted);border-top:var(--hair) solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+.chain b{color:var(--fg);font-weight:500}
+
+/* Sample band: under 30 tickets we show counts only. */
+.sample{display:inline-flex;gap:8px;align-items:baseline;font:400 .75rem var(--mono);color:var(--muted)}
+
+/* Block Ruler. */
+.ruler{width:100%;height:auto;display:block;overflow:visible}
+.ruler .t{stroke:var(--muted);stroke-width:1}
+.ruler .t.past{stroke:var(--fg)}
+.ruler .base{stroke:var(--fg);stroke-width:1}
+.ruler .base.dash{stroke-dasharray:3 4;stroke:var(--muted)}
+.ruler .needle{stroke:var(--accent);stroke-width:2}
+.ruler .needle-t{fill:var(--accent)}
+.ruler .paid{fill:var(--ok)} .ruler .late{fill:var(--bg);stroke:var(--muted);stroke-width:1.5}
+.ruler .ref{fill:var(--fg)}
+.ruler text{font:400 11px var(--mono);fill:var(--muted);letter-spacing:.02em}
+.ruler text.strong{fill:var(--fg)} .ruler text.acc{fill:var(--accent)} .ruler text.ok{fill:var(--ok)}
+.ruler .brk{stroke:var(--muted);stroke-width:1}
+
+/* Buttons: text first, one filled variant. */
+.btn{font:500 .875rem var(--sans);padding:10px 16px;min-height:44px;border:var(--hair) solid var(--fg);background:transparent;color:var(--fg);cursor:pointer}
+.btn.primary{background:var(--fg);color:var(--bg)}
+.btn:hover{background:var(--wash)} .btn.primary:hover{opacity:.88;background:var(--fg)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.mono,.plate dd,.chain{overflow-wrap:anywhere}

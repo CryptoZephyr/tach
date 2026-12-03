@@ -1,0 +1,6 @@
+The Tach mark is locked as of 3 Dec 2026, confirmed by the owner.
+Copy the files. Never redraw them. A change needs the owner's approval and new hashes.
+
+f5048d6549d57b8af879703305f84924e63d9ce9be40075fb6bfe3bdcbb4e070  tach-mark.svg
+8cf91e047c984f9b407397edf6073f2d2d309ebd82d120f54ef27e9f212aa0e1  tach-mark-mono.svg
+afba639f713d63b25de5b0fa1849d656138387b1488233f08b2adcc3084d3380  tach-mark-on-dark.svg (kept for reference, the product ships a white theme only)
