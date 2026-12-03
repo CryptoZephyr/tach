@@ -63,9 +63,15 @@ export function TicketRow({ t }: { t: TicketView }) {
   );
 }
 
-export function BondBar({ terms }: { terms: Terms }) {
+export function BondBar({ terms, compact = false }: { terms: Terms; compact?: boolean }) {
   const total = terms.bond === 0n ? 1n : terms.bond;
   const pct = Number((terms.committed * 10000n) / total) / 100;
+  if (compact) return (
+    <div className="bond">
+      <div className="label">Backed by a {tusd(terms.bond)} tUSD8 bond{terms.committed > 0n ? `, ${tusd(terms.committed)} reserved for open calls` : ""}</div>
+      {terms.committed > 0n && <div className="bond-track"><div className="bond-fill" style={{ width: "100%", opacity: 0.14 }} /><div className="bond-open" style={{ width: `${pct}%` }} /></div>}
+    </div>
+  );
   return (
     <div className="bond">
       <div className="label">Bond {tusd(terms.bond)} tUSD8 / reserved for open tickets {tusd(terms.committed)}</div>

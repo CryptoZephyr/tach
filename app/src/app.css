@@ -90,3 +90,12 @@ textarea{font:400 1rem var(--sans);padding:10px 12px;border:1px solid var(--fg);
 @keyframes skel { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel > div { animation: none; } }
 .receipts ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+
+.mini-steps li.done{color:var(--paid)}
+.mini-steps li.next{font-weight:600;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:6px}
+.checklist .row-actions{align-items:center;margin-top:16px}
+
+.more{margin-top:12px;font-size:.875rem}.more summary{cursor:pointer;color:var(--muted);min-height:44px;display:flex;align-items:center}.more .kv{padding-bottom:8px}
+nav.seg{display:inline-flex;gap:0;border:1px solid var(--rule)}
+nav.seg a{padding:0 18px;min-height:44px;text-transform:capitalize;text-decoration:none}
+nav.seg a[aria-current="page"]{background:var(--ink);color:#fff;text-decoration:none}

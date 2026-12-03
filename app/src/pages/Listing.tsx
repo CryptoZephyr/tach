@@ -17,7 +17,7 @@ export function Listing({ id }: { id: string }) {
           <h1>{meta.name}</h1>
           <p className="lede" style={{ marginTop: 12 }}>{meta.line}</p>
           <div className="row-actions" style={{ marginTop: 20 }}><a className="btn primary" href="#try" onClick={(e) => { e.preventDefault(); document.getElementById("try")?.scrollIntoView({ behavior: "smooth" }); }}>Try this call</a></div>
-          <nav aria-label="Listings" style={{ marginTop: 16 }}>{["atlas", "lumen", "fx"].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{x}</a>)}</nav>
+          <nav aria-label="Listings" className="seg" style={{ marginTop: 16 }}>{["atlas", "lumen", "fx"].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{x}</a>)}</nav>
         </div>
         <div>
           {terms.error && <Note problem>Could not read the chain: {terms.error}</Note>}
@@ -26,15 +26,15 @@ export function Listing({ id }: { id: string }) {
               <dl className="kv mono">
                 <dt>Price</dt><dd>{tusd(t.price)} tUSD8</dd>
                 <dt>Promise</dt><dd>{t.promise} blocks, about&nbsp;{blocksToSeconds(t.promise)}&nbsp;s</dd>
-                <dt>Compensation</dt><dd>{t.compBps / 100}% of price, from the bond</dd>
-                <dt>Seller fee</dt><dd>{t.feeBps / 100}%, on collect only</dd>
-                <dt>Ticket lifetime</dt><dd>{t.lifetime} blocks</dd>
+                <dt>If late</dt><dd>refund + {t.compBps / 100}%</dd>
                 <dt>Input</dt><dd>{meta.input}</dd>
-                <dt>Contract</dt><dd><Ex kind="address" id={meta.address} /></dd>
                 {t.paused && <><dt>Status</dt><dd>Paused by the seller</dd></>}
               </dl>
-              <BondBar terms={t} />
-              <Record terms={t} />
+              <details className="more"><summary>More details</summary>
+                <dl className="kv mono"><dt>Compensation paid from</dt><dd>the seller's bond</dd><dt>Seller fee</dt><dd>{t.feeBps / 100}%, on collect only</dd><dt>Ticket lifetime</dt><dd>{t.lifetime} blocks</dd><dt>Contract</dt><dd><Ex kind="address" id={meta.address} /></dd></dl>
+              </details>
+              <BondBar terms={t} compact />
+              <Record terms={t} compact />
             </div>
           )}
         </div>

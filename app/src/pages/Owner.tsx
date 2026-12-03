@@ -83,16 +83,24 @@ export function Owner() {
     return { spent, back, comp };
   }, [tickets]);
 
+  const live = sessions.some((x) => x.active && x.expiresAt * 1000 > Date.now());
+  const steps: Step[] = [
+    { label: "Connect your wallet", done: !!w.account, hint: "Use the button below.", target: "top" },
+    { label: "Create a vault", done: !!vault, hint: "One transaction. Only you can move the money in it.", target: "vault" },
+    { label: "Add funds", done: bal > 0n, hint: "Deposit a little tUSD8 for your agent to spend.", target: "vault" },
+    { label: "Add an agent key", done: live, hint: "Give one agent a cap per call and per day.", target: "agents" },
+    { label: "See its first call", done: tickets.length > 0, hint: "Your agent buys a call and it appears in the feed.", target: "feed" },
+  ];
   return (
     <>
       <section className="hero" style={{ gridTemplateColumns: "1fr" }}>
         <div><span className="eyebrow">Dashboard</span><h1>Let an agent spend. You set the limits.</h1>
           <p className="lede" style={{ marginTop: 12 }}>Put tUSD8 in a spending vault, give each agent its own key with a cap per call and per day, and cut it off the moment you want. Every call your agent buys shows up here with its clock.</p>
-          <ol className="mini-steps"><li>Connect your wallet</li><li>Create a vault</li><li>Add funds</li><li>Add an agent key</li></ol></div>
+          <Checklist steps={steps} /></div>
       </section>
       <ConnectGate w={w}>
         {!vault ? (
-          <section className="block"><span className="label">1. Your vault</span>
+          <section className="block" id="vault"><span className="label">1. Your vault</span>
             <div className="stack">
               {looking ? <p className="warm">Looking for a vault on this wallet...</p> : <p>You have no vault on this wallet yet. Creating one takes one transaction from your wallet and a little network gas. Only you can move the money in it.</p>}
               <div className="row-actions"><button className="btn primary" disabled={!!busy} onClick={createVault}>{busy === "create" ? "Creating..." : "Create a vault"}</button></div>
@@ -107,7 +115,7 @@ export function Owner() {
           </section>
         ) : (
           <>
-            <section className="block"><span className="label">1. Your vault</span>
+            <section className="block" id="vault"><span className="label">1. Your vault</span>
               <div className="grid two">
                 <div className="plate"><dl className="kv mono"><dt>Vault</dt><dd><Ex kind="address" id={vault} /></dd><dt>Balance</dt><dd>{tusd(bal)} tUSD8</dd></dl>
                   <div className="chain"><b>chain</b> block {head ?? "..."}</div></div>
@@ -116,7 +124,7 @@ export function Owner() {
               </div>
             </section>
 
-            <section className="block"><span className="label">2. Agent keys and limits</span>
+            <section className="block" id="agents"><span className="label">2. Agent keys and limits</span>
               <div className="grid two">
                 <div className="stack">{sessions.length === 0 && <Note>No agent keys yet. Add one on the right.</Note>}
                   {sessions.map((s) => {
@@ -151,7 +159,7 @@ export function Owner() {
               <p className="small muted" style={{ marginTop: 12 }}>Counted from your agent keys' tickets in the last {win} blocks. Each figure comes from chain data.</p>
             </section>
 
-            <section className="block" style={{ borderBottom: 0 }}><span className="label">4. Call feed</span>
+            <section className="block" id="feed" style={{ borderBottom: 0 }}><span className="label">4. Call feed</span>
               {tickets.length === 0 ? <Note>No calls from your agent keys in the last {win} blocks, about {Math.round(win / 60)} minutes.</Note> : <div className="stack">{tickets.map((t) => <TicketRow key={t.id} t={t} />)}</div>}
               {win < 40000 && <div className="row-actions" style={{ marginTop: 16 }}><button className="btn" onClick={() => setWin((n) => n + 4000)}>Look further back</button></div>}
             </section>
@@ -193,5 +201,20 @@ function SessionForm({ busy, onSubmit }: { busy: string | null; onSubmit: (f: { 
       <div className="row-actions"><button className="btn primary" disabled={!ok || !!busy} onClick={() => onSubmit({ agent: agent as Address, perCall: parseUnits(per, 6), daily: parseUnits(day, 6), hours: Number(hours), listings: sel })}>{busy === "sess" ? "Saving..." : "Save session"}</button></div>
       <Note>Saving sends one transaction for the session and one for each listing whose permission changes.</Note>
     </form>
+  );
+}
+
+type Step = { label: string; done: boolean; hint: string; target: string };
+function Checklist({ steps }: { steps: Step[] }) {
+  const next = steps.findIndex((x) => !x.done);
+  const go = (id: string) => (id === "top" ? window.scrollTo({ top: 0, behavior: "smooth" }) : document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
+  return (
+    <div className="checklist" aria-label="Setup progress">
+      <ol className="mini-steps">
+        {steps.map((x, i) => <li key={x.label} className={x.done ? "done" : i === next ? "next" : ""} aria-current={i === next ? "step" : undefined}>{x.done ? "Done: " : ""}{x.label}</li>)}
+      </ol>
+      {next >= 0 ? <div className="row-actions"><button className="btn primary" onClick={() => go(steps[next].target)}>Next: {steps[next].label}</button><span className="small muted">{steps[next].hint}</span></div>
+        : <p className="small muted">Everything is set up. Your agent's calls appear in the feed below.</p>}
+    </div>
   );
 }
