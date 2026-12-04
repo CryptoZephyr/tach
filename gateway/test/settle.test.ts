@@ -57,3 +57,19 @@ test("refunds an open ticket the database never recorded, once its window has cl
   await settler.pass(); // does not refund twice
   assert.deepEqual(sent, [OLD]);
 });
+
+import { sendAndWait } from "../src/chain.ts";
+test("a stale nonce is re-read once and the send is retried", async () => {
+  let calls = 0;
+  const chain = {
+    account: { address: "0x2222222222222222222222222222222222222222" },
+    gasSpent: { wei: 0n }, nonce: { next: 5 as number | null },
+    withLock: <T>(fn: () => Promise<T>) => fn(),
+    walletClient: { chain: undefined, writeContract: async (p: { nonce: number }) => { calls++; if (p.nonce === 5) throw new Error("nonce too low"); return "0xok"; } },
+    publicClient: { getTransactionCount: async () => 9, waitForTransactionReceipt: async () => ({ status: "success", gasUsed: 1n, effectiveGasPrice: 1n }) },
+  } as unknown as ChainClients;
+  const r = await sendAndWait(chain, { address: "0x1111111111111111111111111111111111111111", abi: [], functionName: "x" } as never);
+  assert.equal(r.hash, "0xok");
+  assert.equal(calls, 2);
+  assert.equal(chain.nonce.next, 10);
+});

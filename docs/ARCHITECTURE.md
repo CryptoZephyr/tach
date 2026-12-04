@@ -46,7 +46,17 @@ Everything is counted in blocks: promise, ticket lifetime and collect window. On
 
 ## Proofs and signatures
 
-Each stamped batch root carries two signatures from the gateway: ECDSA, and ML-DSA-65 (post-quantum). The contract checks the anchor by caller, and the proofs by Merkle inclusion. The signatures let anyone verify later that the gateway stood behind a root, and the ML-DSA one keeps that true if ECDSA is broken.
+Each stamped batch root carries two signatures from the gateway: ECDSA, and ML-DSA-65 (post-quantum). The listing contract accepts a root only from the gateway wallet and checks the proofs by Merkle inclusion. It does not check either signature. The signatures are for anyone who wants to check later that the gateway stood behind a root.
+
+Aevum has an ML-DSA verifier contract (`0x09e07f66a47e7f265e547a0958cb3a6f80f15704`). A verify call costs about 9.7 million gas, so it is too heavy to run inside every buy or collect. The gateway makes a read-only call to it before it anchors a batch and refuses to anchor a root whose post-quantum signature does not verify. The Live page has a button that makes the same read-only call from the visitor's browser, so nobody has to take the gateway's word for it.
+
+## Changing the witness key
+
+The seller sets the witness (gateway) address when the listing is created. Changing it is a three step process. `setGateway` queues the change. While it is queued new buys revert, so no new ticket can depend on the old key. After `ticketLifetime + promiseBlocks + collectWindow` blocks, which is the time the longest open ticket needs to settle, anyone can call `applyGateway`. The seller can call `cancelGatewayChange` before that. The factory owner has no say in any of it.
+
+## Seller onboarding
+
+A seller who made a listing through the factory can ask the gateway to serve it with `POST /register`. The request carries the listing address, a short name, the seller's HTTPS address, the input fields and the answer fields. The seller signs the exact text with the wallet that owns the listing. The gateway checks four things before it adds the listing: the signature matches the listing's `seller()`, the factory made the listing, the listing names this gateway as its witness, and the seller's address is public HTTPS. Registered listings get the generic check (the answer arrives in time and carries every named field). The chain check is only for the built-in Atlas listing. Registrations are stored in the database and loaded at start.
 
 ## Gateway API
 
@@ -56,8 +66,9 @@ Each stamped batch root carries two signatures from the gateway: ECDSA, and ML-D
 | `POST /call` | Buy, stamp, forward, check, stamp, answer |
 | `GET /proof/:id` | The stamps and Merkle proofs for a ticket |
 | `GET /tickets` | Tickets by listing and stage |
-| `GET /stamps` | The public stamp log |
-| `GET /listings` | The listings this gateway serves |
+| `GET /stamps` | The public stamp log. `?limit=n` returns the newest n batches |
+| `POST /register` | A seller signs and registers a listing made through the factory |
+| `GET /listings` | The listings this gateway serves, with their fields and whether the seller registered them |
 | `GET /ready` and `GET /warm` | Wake sleeping sellers and check they are up |
 | `GET /health` | Relayer and settler status and counters |
 
@@ -67,7 +78,9 @@ Each stamped batch root carries two signatures from the gateway: ECDSA, and ML-D
 - The gateway is a witness, not a custodian. It cannot move buyer funds or touch a bond.
 - Refunds and collects are open to anyone and pay fixed recipients, so there is nothing to front-run.
 - The default outcome is a refund. A missing stamp always means money back.
-- The gateway refuses to sell a listing whose witness key is no longer its own.
+- The gateway refuses to sell a listing whose witness key is no longer its own. Rotating the key is timelocked, so it cannot be used to strand open tickets.
+- The seller wallet and the gateway wallet are different keys. A seller cannot stamp their own deliveries.
+- The settler also reads the chain for tickets the gateway never recorded, so a crash between buying and stamping cannot trap a buyer's money.
 - Shanghai EVM only: solc 0.8.24, no MCOPY, no transient storage, no blob opcodes.
 
 ## Deployments

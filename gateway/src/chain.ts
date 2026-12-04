@@ -77,7 +77,7 @@ export type ContractCall = { address: Address; abi: readonly unknown[]; function
 export async function sendAndWait(c: ChainClients, request: ContractCall) {
   // Only the send is serialized, so nonces never collide. The wait for the receipt happens outside the lock, which lets
   // several calls share a block instead of queueing behind each other's confirmations.
-  const hash = await c.withLock(async () => {
+  const sendOnce = () => c.withLock(async () => {
     try {
       if (c.nonce.next === null) c.nonce.next = await c.publicClient.getTransactionCount({ address: c.account.address, blockTag: "pending" });
       // viem's writeContract generics do not accept a dynamic ABI, so the call is widened here only.
@@ -90,6 +90,8 @@ export async function sendAndWait(c: ChainClients, request: ContractCall) {
       throw e;
     }
   });
+  // If something outside this process used the wallet, the cached nonce is stale. One retry re-reads it.
+  const hash = await sendOnce().catch((e: Error) => (/nonce/i.test(e.message) ? sendOnce() : Promise.reject(e)));
   // Bounded wait so one unmined transaction cannot hold the stamper's flush forever.
   const receipt = await c.publicClient.waitForTransactionReceipt({ hash, timeout: 120_000, pollingInterval: 400 });
   if (receipt.status !== "success") throw new Error(`transaction reverted: ${hash}`);
