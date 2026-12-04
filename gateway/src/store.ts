@@ -76,6 +76,12 @@ CREATE TABLE IF NOT EXISTS rate_hits (
   key TEXT NOT NULL,
   at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS faucet_claims (
+  address TEXT PRIMARY KEY,
+  ip TEXT NOT NULL,
+  at BIGINT NOT NULL,
+  tx TEXT
+);
 `;
 
 class StatementWrapper implements Statement {

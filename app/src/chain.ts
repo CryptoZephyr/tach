@@ -213,3 +213,20 @@ export async function readStats(): Promise<Stats> {
   }
   return { calls: onTime + refunded, onTime, refunded, volume, returned, bonds, products: all.length };
 }
+
+export async function faucetInfo(): Promise<{ enabled: boolean; amount?: bigint; claimsLeft?: number }> {
+  try {
+    const r = await fetch(`${GATEWAY}/faucet`, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) return { enabled: false };
+    const j = (await r.json()) as { amount: string; claimsLeft: number };
+    return { enabled: true, amount: BigInt(j.amount), claimsLeft: j.claimsLeft };
+  } catch { return { enabled: false }; }
+}
+
+export async function claimFaucet(address: string): Promise<{ ok: true; amount: bigint } | { ok: false; error: string }> {
+  try {
+    const r = await fetch(`${GATEWAY}/faucet`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }), signal: AbortSignal.timeout(60000) });
+    const j = (await r.json()) as { sent?: string; error?: string };
+    return r.ok && j.sent ? { ok: true, amount: BigInt(j.sent) } : { ok: false, error: j.error ?? `The faucet answered ${r.status}` };
+  } catch { return { ok: false, error: "Could not reach the faucet. The service may be waking up, try again in a minute." }; }
+}

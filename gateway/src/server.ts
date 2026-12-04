@@ -6,6 +6,7 @@ import { loadConfig } from "./config.ts";
 import { RateLimiter } from "./ratelimit.ts";
 import { makeRootSigner, verifyMldsaOnChain } from "./signing.ts";
 import { Settler } from "./settle.ts";
+import { Faucet } from "./faucet.ts";
 import { Stamper } from "./stamper.ts";
 import { Store } from "./store.ts";
 import type { ListingTerms } from "./quote.ts";
@@ -78,6 +79,15 @@ function readBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
+// Free test tUSD8 for new wallets. Off unless FAUCET_PRIVATE_KEY is set. The faucet wallet is its own key with its own
+// small balance, so the most it can ever lose is what it holds.
+let faucet: Faucet | undefined;
+if (process.env.FAUCET_PRIVATE_KEY) {
+  const faucetChain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: process.env.FAUCET_PRIVATE_KEY as `0x${string}` });
+  faucet = new Faucet({ store, chain: faucetChain, token: config.chain.token, amount: BigInt(process.env.FAUCET_AMOUNT ?? "20000"), perIpPerDay: Number(process.env.FAUCET_PER_IP_PER_DAY ?? 3) });
+}
+const clientIp = (req: IncomingMessage) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "anon").split(",")[0]!.trim();
+
 // The public app reads this gateway from the browser. It holds no cookies and no secrets, so any origin may call it.
 const CORS = {
   "access-control-allow-origin": "*",
@@ -128,6 +138,16 @@ createServer(async (req, res) => {
         ready = u.hostname === "127.0.0.1" || u.hostname === "localhost" || (await fetch(`${u.origin}/health`, { signal: AbortSignal.timeout(4000) })).ok;
       } catch { ready = false; }
       return send(200, { listing: spec.id, ready });
+    }
+    if (url.pathname === "/faucet") {
+      if (!faucet) return send(404, { enabled: false, error: "the faucet is not turned on" });
+      if (req.method === "GET") { const r = await faucet.info(); return send(r.status, r.body); }
+      if (req.method === "POST") {
+        const payload = (await readBody(req).catch(() => null)) as { address?: unknown } | null;
+        if (payload === null) return send(400, { error: "body must be JSON" });
+        const r = await faucet.claim(payload.address, clientIp(req));
+        return send(r.status, r.body);
+      }
     }
     if (req.method === "GET" && url.pathname === "/listings") {
       return send(200, { listings: Object.values(config.registry).map((s) => ({ id: s.id, address: s.address, description: s.description })) });
