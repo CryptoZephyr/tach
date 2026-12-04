@@ -51,10 +51,13 @@ test("refunds an open ticket the database never recorded, once its window has cl
     },
   } as unknown as ChainClients;
   const settler = new Settler({ store: new Store(":memory:"), chain, listings: () => [LISTING as `0x${string}`], scanLookbackBlocks: 500, log: () => {} });
-  await settler.pass();
+  const settled = async () => { for (let i = 0; i < 100 && sent.length === 0; i++) await new Promise((r) => setTimeout(r, 10)); await new Promise((r) => setTimeout(r, 30)); };
+  await settler.pass(); // the orphan scan runs in the background, so the pass itself returns at once
+  await settled();
   assert.deepEqual(sent, [OLD]);
   assert.equal(settler.counts.orphansFound, 1);
   await settler.pass(); // does not refund twice
+  await settled();
   assert.deepEqual(sent, [OLD]);
 });
 

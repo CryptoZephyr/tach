@@ -41,6 +41,7 @@ const STAGES = ["delivered", "request_stamped", "bought"] as const;
 export class Settler {
   private timer?: ReturnType<typeof setTimeout>;
   private running = false;
+  private scanning = false;
   private stopped = false;
   private readonly done = new Set<string>(); // tickets seen settled on chain
   private readonly inFlight = new Set<string>();
@@ -88,7 +89,13 @@ export class Settler {
         const r = await listTickets(this.deps.store, undefined, stage);
         for (const row of (r.body as { tickets: Row[] }).tickets) if (!seen.has(row.ticketId)) seen.set(row.ticketId, { row, stage });
       }
-      await this.scanOrphans(BigInt(head), seen);
+      // The orphan scan runs on its own, so a long catch-up after a restart never delays collecting live tickets.
+      if (!this.scanning) {
+        this.scanning = true;
+        void this.scanOrphans(BigInt(head))
+          .catch((e) => this.log(`orphan scan failed: ${(e as Error).message.split("\n")[0]}`))
+          .finally(() => { this.scanning = false; });
+      }
       // Settle several tickets at once. Sends are serialized by the wallet lock, but the reads and the receipt waits
       // overlap, so a burst of deliveries is collected inside its window instead of queueing behind one another.
       // Tickets closest to their deadline go first.
@@ -153,7 +160,7 @@ export class Settler {
 
   /// Reads Bought events for every served listing and refunds any ticket that is still open after its window closed,
   /// whether or not the database knows it.
-  private async scanOrphans(head: bigint, known: Map<string, unknown>): Promise<void> {
+  private async scanOrphans(head: bigint): Promise<void> {
     const listings = this.deps.listings?.() ?? [];
     if (listings.length === 0) return;
     const { publicClient } = this.deps.chain;
@@ -166,14 +173,17 @@ export class Settler {
       from = to + 1n;
     }
     this.scanFrom = from;
-    for (const [ticketId, listingAddress] of this.chainTickets) {
-      if (this.done.has(ticketId) || this.inFlight.has(ticketId)) continue;
-      if (known.has(ticketId)) continue; // the normal path handles tickets the database tracks
+    const todo = [...this.chainTickets].filter(([id]) => !this.done.has(id) && !this.inFlight.has(id));
+    const check = async ([ticketId, listingAddress]: [string, Address]) => {
+      // Tickets the normal path is tracking are its job. Everything else, including failed and unrecorded, is ours.
+      const row = (await this.deps.store.db.prepare("SELECT stage FROM tickets WHERE ticket_id = ?").get(ticketId)) as { stage?: string } | undefined;
+      if (row?.stage && (STAGES as readonly string[]).includes(row.stage)) return;
       const t = await publicClient.readContract({ address: listingAddress, abi: LISTING_ABI, functionName: "tickets", args: [ticketId as Hex] });
-      if (Number(t[4]) !== 1) { this.done.add(ticketId); continue; }
+      if (Number(t[4]) !== 1) { this.done.add(ticketId); return; }
       const settlesAt = Number(await publicClient.readContract({ address: listingAddress, abi: LISTING_ABI, functionName: "settlesAt", args: [ticketId as Hex] }));
-      if (Number(head) <= settlesAt) continue;
+      if (Number(head) <= settlesAt) return;
       if (this.deps.gasBudgetWei !== undefined && this.deps.chain.gasSpent.wei >= this.deps.gasBudgetWei) return;
+      if (this.inFlight.has(ticketId)) return;
       this.counts.orphansFound++;
       this.inFlight.add(ticketId);
       try {
@@ -187,6 +197,7 @@ export class Settler {
       } finally {
         this.inFlight.delete(ticketId);
       }
-    }
+    };
+    for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(check));
   }
 }
