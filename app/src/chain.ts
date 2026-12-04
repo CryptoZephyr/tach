@@ -24,6 +24,12 @@ export const guaranteeAbi = parseAbi([
   "function withdrawBond(uint256 amount)",
   "function setPaused(bool value)",
   "function refund(bytes32 ticketId)",
+  "function pendingGateway() view returns (address)",
+  "function gatewayChangeAt() view returns (uint64)",
+  "function gatewayDelay() view returns (uint64)",
+  "function setGateway(address newGateway)",
+  "function cancelGatewayChange()",
+  "function applyGateway()",
 ]);
 export const erc20Abi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
@@ -229,4 +235,63 @@ export async function claimFaucet(address: string): Promise<{ ok: true; amount: 
     const j = (await r.json()) as { sent?: string; error?: string };
     return r.ok && j.sent ? { ok: true, amount: BigInt(j.sent) } : { ok: false, error: j.error ?? `The faucet answered ${r.status}` };
   } catch { return { ok: false, error: "Could not reach the faucet. The service may be waking up, try again in a minute." }; }
+}
+
+
+// ---- catalog served by the gateway, including sellers who registered themselves ----
+export type GatewayListing = {
+  id: string; address: Address; description: string; registered: boolean;
+  inputRules: { field: string; kind: "txHash" | "pair" | "text"; maxLength?: number }[]; responseFields: string[];
+};
+export type Catalog = { listings: GatewayListing[]; registration: { open: boolean; factory: Address | null; gateway: Address | null } };
+export async function fetchCatalog(): Promise<Catalog> {
+  try {
+    const r = await fetch(`${GATEWAY}/listings`, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(String(r.status));
+    const j = (await r.json()) as Partial<Catalog>;
+    return { listings: j.listings ?? [], registration: j.registration ?? { open: false, factory: null, gateway: null } };
+  } catch { return { listings: [], registration: { open: false, factory: null, gateway: null } }; }
+}
+/// A registered listing has no hand-written copy, so the page builds it from what the seller registered.
+export function metaFromGateway(g: GatewayListing): ListingMeta {
+  return {
+    id: g.id, name: g.id, address: g.address, line: g.description, registered: true, fields: g.inputRules,
+    guarantee: ["Answer arrives within the promise", `Every promised field is present: ${g.responseFields.join(", ")}`],
+    notGuaranteed: "Everything else. The gateway checks the timing and that the promised fields are there. It does not judge whether the content is right.",
+    input: g.inputRules.map((x) => x.field).join(", "),
+  };
+}
+
+// ---- registration: the seller signs the exact terms with the wallet that owns the listing ----
+export type RegistrationTerms = {
+  listing: string; id: string; description: string; sellerUrl: string;
+  inputRules: GatewayListing["inputRules"]; responseFields: string[]; timeoutMs: number;
+};
+/// Must match the gateway's registrationMessage byte for byte.
+export function registrationMessage(chainId: number, r: RegistrationTerms): string {
+  const rules = r.inputRules.map((x) => (x.kind === "text" ? { field: x.field, kind: x.kind, maxLength: x.maxLength } : { field: x.field, kind: x.kind }));
+  return ["Register this listing with the Tach gateway", JSON.stringify({ chainId, listing: r.listing.toLowerCase(), id: r.id, description: r.description, sellerUrl: r.sellerUrl, inputRules: rules, responseFields: r.responseFields, timeoutMs: r.timeoutMs })].join("\n");
+}
+export async function postRegistration(terms: RegistrationTerms, signature: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const r = await fetch(`${GATEWAY}/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...terms, signature }) });
+    const j = (await r.json()) as { error?: string };
+    return r.ok ? { ok: true } : { ok: false, error: j.error ?? `The gateway refused the request (${r.status}).` };
+  } catch { return { ok: false, error: "Could not reach the gateway. It may be waking up, try again in a minute." }; }
+}
+
+// ---- stamp check: the browser asks the on-chain ML-DSA verifier directly, no gateway involved ----
+export const MLDSA_VERIFIER: Address = "0x09e07f66a47e7f265e547a0958cb3a6f80f15704";
+const verifierAbi = parseAbi(["function verify(uint8 set, bytes publicKey, bytes message, bytes signature) view returns (bool)"]);
+export type StampBatch = { listingAddress: Address; kind: string; root: Hex; block: number; anchorTx: string; signatures: Record<string, string> | null };
+export async function latestStamp(): Promise<StampBatch | null> {
+  try {
+    const r = await fetch(`${GATEWAY}/stamps?limit=5`, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) return null;
+    const rows = ((await r.json()) as { batches: StampBatch[] }).batches.filter((b) => b.signatures?.mldsa65);
+    return rows[rows.length - 1] ?? null;
+  } catch { return null; }
+}
+export async function verifyStampOnChain(b: StampBatch): Promise<boolean> {
+  return pub.readContract({ address: MLDSA_VERIFIER, abi: verifierAbi, functionName: "verify", args: [1, b.signatures!.mldsa65PublicKey as Hex, b.root, b.signatures!.mldsa65 as Hex] });
 }

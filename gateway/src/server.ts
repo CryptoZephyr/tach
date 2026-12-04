@@ -8,6 +8,8 @@ import { makeRootSigner, verifyMldsaOnChain } from "./signing.ts";
 import { Settler } from "./settle.ts";
 import { Faucet } from "./faucet.ts";
 import { Stamper } from "./stamper.ts";
+import { loadRegistered, register } from "./register.ts";
+import { checkSellerUrl } from "./sellers.ts";
 import { Store } from "./store.ts";
 import type { ListingTerms } from "./quote.ts";
 
@@ -22,6 +24,9 @@ const verifyBatch =
   config.onchainMldsaCheck && signer
     ? (root: `0x${string}`, sigs: Record<string, string>) => verifyMldsaOnChain(chain.publicClient, config.mldsaVerifier, root, sigs)
     : undefined;
+const loaded = await loadRegistered(store, config.registry);
+if (loaded) console.log(`loaded ${loaded} registered listing(s)`);
+const registerLimiter = new RateLimiter(Number(process.env.REGISTER_PER_MINUTE ?? 5));
 const stamper = new Stamper({ store, chain, signRoot: signer?.sign, verifyBatch });
 if (config.stamperEnabled) stamper.start(250);
 // Collect delivered tickets and refund unproven ones from inside the gateway. SETTLE=off disables it, for example
@@ -35,7 +40,7 @@ if (config.stamperEnabled && process.env.SETTLE !== "off") {
   if (process.env.SETTLER_PRIVATE_KEY) {
     settlerChain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: process.env.SETTLER_PRIVATE_KEY as `0x${string}` });
   }
-  settler = new Settler({ store, chain: settlerChain, pollMs: Number(process.env.SETTLE_POLL_MS ?? 2000), gasBudgetWei: budget });
+  settler = new Settler({ store, chain: settlerChain, listings: () => Object.values(config.registry).map((x) => x.address), pollMs: Number(process.env.SETTLE_POLL_MS ?? 2000), gasBudgetWei: budget });
   settler.start();
 }
 
@@ -118,6 +123,7 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/warm") {
       const woke: string[] = [];
       for (const spec of Object.values(config.registry)) {
+        if (spec.registered) continue; // a registered seller is not woken from here
         try {
           const u = new URL(spec.sellerUrl);
           if (u.hostname === "127.0.0.1" || u.hostname === "localhost") continue;
@@ -135,6 +141,10 @@ createServer(async (req, res) => {
       let ready = false;
       try {
         const u = new URL(spec.sellerUrl);
+        if (spec.registered) {
+          ready = (await checkSellerUrl(spec.sellerUrl)) === null && (await fetch(`${u.origin}/health`, { signal: AbortSignal.timeout(4000), redirect: "manual" })).ok;
+          return send(200, { listing: spec.id, ready });
+        }
         ready = u.hostname === "127.0.0.1" || u.hostname === "localhost" || (await fetch(`${u.origin}/health`, { signal: AbortSignal.timeout(4000) })).ok;
       } catch { ready = false; }
       return send(200, { listing: spec.id, ready });
@@ -150,7 +160,23 @@ createServer(async (req, res) => {
       }
     }
     if (req.method === "GET" && url.pathname === "/listings") {
-      return send(200, { listings: Object.values(config.registry).map((s) => ({ id: s.id, address: s.address, description: s.description })) });
+      return send(200, {
+        listings: Object.values(config.registry).map((s) => ({
+          id: s.id, address: s.address, description: s.description, registered: Boolean(s.registered),
+          inputRules: s.inputRules, responseFields: s.responseFields,
+        })),
+        registration: { open: Boolean(config.factory), factory: config.factory ?? null, gateway: chain.account.address },
+      });
+    }
+    if (req.method === "POST" && url.pathname === "/register") {
+      if (!registerLimiter.allow(clientIp(req))) return send(429, { error: "too many registration attempts, wait a minute" });
+      const payload = await readBody(req).catch(() => null);
+      if (payload === null) return send(400, { error: "body must be JSON" });
+      const r = await register(
+        { registry: config.registry, store, publicClient: chain.publicClient, chainId: config.chain.chainId, factory: config.factory, relayer: chain.account.address },
+        payload,
+      );
+      return send(r.status, r.body);
     }
     if (req.method === "GET" && url.pathname.startsWith("/proof/")) {
       const r = await app.proof(url.pathname.slice("/proof/".length));
@@ -161,7 +187,7 @@ createServer(async (req, res) => {
       return send(r.status, r.body);
     }
     if (req.method === "GET" && url.pathname === "/stamps") {
-      const r = await app.stamps(url.searchParams.get("listing") ?? undefined);
+      const r = await app.stamps(url.searchParams.get("listing") ?? undefined, Number(url.searchParams.get("limit")) || undefined);
       return send(r.status, r.body);
     }
     if (req.method === "POST" && (url.pathname === "/quote" || url.pathname === "/call")) {

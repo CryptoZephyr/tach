@@ -76,6 +76,13 @@ CREATE TABLE IF NOT EXISTS rate_hits (
   key TEXT NOT NULL,
   at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS registered_listings (
+  listing_address TEXT PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  seller TEXT NOT NULL,
+  spec_json TEXT NOT NULL,
+  created_at BIGINT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS faucet_claims (
   address TEXT PRIMARY KEY,
   ip TEXT NOT NULL,

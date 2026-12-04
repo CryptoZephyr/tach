@@ -48,6 +48,8 @@ contract CallGuarantee is ReentrancyGuard {
     IERC20 public immutable token;
     address public immutable seller;
     address public gateway;
+    address public pendingGateway; // a queued witness change, zero when none
+    uint64 public gatewayChangeAt; // first block at which the queued change can be applied
     bool public paused;
     uint64 public immutable promiseBlocks;
     uint64 public immutable ticketLifetime;
@@ -72,6 +74,8 @@ contract CallGuarantee is ReentrancyGuard {
     event Collected(bytes32 indexed ticketId, uint64 requestBlock, uint64 deliveryBlock);
     event Refunded(bytes32 indexed ticketId, address indexed agent, uint256 price, uint256 compensation);
     event GatewayChanged(address indexed oldGateway, address indexed newGateway);
+    event GatewayQueued(address indexed newGateway, uint64 effectiveAt);
+    event GatewayChangeCancelled(address indexed newGateway);
     event PausedSet(bool paused);
     event Fee(bytes32 indexed ticketId, address indexed recipient, uint256 amount);
 
@@ -91,6 +95,9 @@ contract CallGuarantee is ReentrancyGuard {
     error CollectWindowClosed();
     error StillCollectable(uint64 until);
     error BadFee();
+    error GatewayChangePending();
+    error NoPendingGateway();
+    error GatewayChangeTooEarly(uint64 effectiveAt);
 
     modifier onlySeller() {
         if (msg.sender != seller) revert NotSeller();
@@ -127,12 +134,39 @@ contract CallGuarantee is ReentrancyGuard {
         feeRecipient = feeRecipient_;
     }
 
-    /// @notice Rotate the witness key. Only the seller can do it; an event makes the change visible.
+    /// @notice Blocks between queueing a witness change and applying it. It is long enough for every ticket bought
+    /// before the change to reach a final state, so no ticket ever sees two witnesses.
+    function gatewayDelay() public view returns (uint64) {
+        return ticketLifetime + promiseBlocks + collectWindow;
+    }
+
+    /// @notice Queue a new witness key. Only the seller can do it. New buys stop until the change is applied or
+    /// cancelled, and the current gateway keeps stamping the tickets that are already open.
     function setGateway(address newGateway) external onlySeller {
         if (newGateway == address(0)) revert BadGateway();
+        pendingGateway = newGateway;
+        uint64 at = uint64(block.number) + gatewayDelay();
+        gatewayChangeAt = at;
+        emit GatewayQueued(newGateway, at);
+    }
+
+    /// @notice Drop a queued witness change and reopen sales.
+    function cancelGatewayChange() external onlySeller {
+        if (pendingGateway == address(0)) revert NoPendingGateway();
+        emit GatewayChangeCancelled(pendingGateway);
+        pendingGateway = address(0);
+        gatewayChangeAt = 0;
+    }
+
+    /// @notice Switch to the queued witness once the delay has passed. Anyone can call it.
+    function applyGateway() external {
+        if (pendingGateway == address(0)) revert NoPendingGateway();
+        if (block.number < gatewayChangeAt) revert GatewayChangeTooEarly(gatewayChangeAt);
         address oldGateway = gateway;
-        gateway = newGateway;
-        emit GatewayChanged(oldGateway, newGateway);
+        gateway = pendingGateway;
+        pendingGateway = address(0);
+        gatewayChangeAt = 0;
+        emit GatewayChanged(oldGateway, gateway);
     }
 
     /// @notice Pause new buys, stamps and collects. Refunds and bond withdrawals stay open.
@@ -173,6 +207,7 @@ contract CallGuarantee is ReentrancyGuard {
         bytes32 r,
         bytes32 s
     ) external nonReentrant whenNotPaused {
+        if (pendingGateway != address(0)) revert GatewayChangePending();
         if (tickets[ticketId].agent != address(0)) revert TicketExists();
         uint96 comp = uint96((uint256(price) * compensationBps) / 10_000);
         if (freeBond() < comp) revert BondCannotCover(freeBond(), comp);

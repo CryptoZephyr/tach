@@ -175,6 +175,9 @@ contract CallGuaranteeTest is Test {
         _buy(T1);
         vm.prank(seller);
         cg.setGateway(newGateway);
+        // the old witness keeps working until the change is applied
+        vm.roll(block.number + cg.gatewayDelay());
+        cg.applyGateway();
         bytes32 rr = cg.requestLeaf(T1, REQ);
         vm.prank(gateway);
         vm.expectRevert(CallGuarantee.NotGateway.selector);

@@ -33,10 +33,19 @@ function Receipts({ meta }: { meta: ListingMeta }) {
   );
 }
 const fieldFor = (id: string) => (id === "atlas" ? "txHash" : id === "lumen" ? "prompt" : "pair");
+type FieldView = { field: string; label: string; placeholder: string; multiline?: boolean; sample: string; max?: number };
+/// The built-in listings carry hand-written hints. A registered listing shows one box per field it asked for.
+function fieldsOf(meta: ListingMeta): FieldView[] {
+  if (!meta.fields) { const h = HINT[meta.id]; return [{ field: fieldFor(meta.id), label: h?.label ?? "Input", placeholder: h?.placeholder ?? "", multiline: h?.multiline, sample: h?.sample ?? "" }]; }
+  return meta.fields.map((f) => f.kind === "txHash" ? { field: f.field, label: f.field, placeholder: "0x...", sample: "" }
+    : f.kind === "pair" ? { field: f.field, label: f.field, placeholder: "USD/EUR", sample: "USD/EUR" }
+    : { field: f.field, label: f.field, placeholder: `Up to ${f.maxLength} characters`, multiline: (f.maxLength ?? 0) > 120, sample: "", max: f.maxLength });
+}
 
 export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
   const w = useWallet();
-  const [value, setValue] = useState(HINT[meta.id]?.sample ?? "");
+  const fields = fieldsOf(meta);
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.field, f.sample])));
   const [phase, setPhase] = useState<Phase>("idle");
   const [res, setRes] = useState<Result | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -44,10 +53,9 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
   const [ready, setReady] = useState<boolean | null>(null);
   const [settled, setSettled] = useState<"open" | "collected" | "refunded">("open");
   const poll = useRef<ReturnType<typeof setInterval>>();
-  const hint = HINT[meta.id];
   const onChain = w.account && w.chainId === aevum.id;
 
-  useEffect(() => { setValue(hint?.sample ?? ""); setPhase("idle"); setRes(null); }, [meta.id]);
+  useEffect(() => { setValues(Object.fromEntries(fieldsOf(meta).map((f) => [f.field, f.sample]))); setPhase("idle"); setRes(null); }, [meta.id]);
   useEffect(() => { let live = true; setReady(null); const t = () => listingReady(meta.id).then((ok) => live && setReady(ok)); t(); const i = setInterval(t, 4000); return () => { live = false; clearInterval(i); }; }, [meta.id]);
   useEffect(() => { if (onChain) tokenBalance(w.account!).then(setBal).catch(() => {}); }, [onChain, w.account, phase]);
   useEffect(() => () => clearInterval(poll.current), []);
@@ -66,7 +74,7 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
     setMsg(null); setRes(null); setSettled("open");
     try {
       setPhase("quoting");
-      const qr = await fetch(`${GATEWAY}/quote`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ listing: meta.id, agent: w.account, input: { [fieldFor(meta.id)]: value.trim() } }) });
+      const qr = await fetch(`${GATEWAY}/quote`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ listing: meta.id, agent: w.account, input: Object.fromEntries(fields.map((f) => [f.field, (values[f.field] ?? "").trim()])) }) });
       const q = await qr.json();
       if (!qr.ok) throw new Error(q.error ?? `The gateway refused the request (${qr.status}). You were not charged.`);
       setPhase("signing");
@@ -114,13 +122,15 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
 
       {onChain && (
         <form className="f" onSubmit={(e) => { e.preventDefault(); if (!busy) void go(); }} style={{ maxWidth: 640 }}>
-          <label className="fld">{hint?.label}
-            {hint?.multiline ? <textarea rows={3} maxLength={2000} placeholder={hint.placeholder} value={value} onChange={(e) => setValue(e.target.value)} /> :
-              <input type="text" placeholder={hint?.placeholder} value={value} onChange={(e) => setValue(e.target.value)} />}
-          </label>
+          {fields.map((f) => (
+            <label className="fld" key={f.field}>{f.label}
+              {f.multiline ? <textarea rows={3} maxLength={f.max ?? 2000} placeholder={f.placeholder} value={values[f.field] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.field]: e.target.value }))} /> :
+                <input type="text" placeholder={f.placeholder} value={values[f.field] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.field]: e.target.value }))} />}
+            </label>
+          ))}
           <div className="mono small muted">Your balance: {bal === null ? "..." : `${tusd(bal)} tUSD8`}{ready === null && " / Checking the service"}{ready === false && " / Waking the seller, this takes up to a minute"}{ready && " / Ready"}</div>
           {low && <Note problem>Your wallet holds {tusd(bal ?? 0n)} tUSD8 and this call costs {tusd(terms.price)}. You need test tUSD8 on Aevum testnet to try a call.</Note>}
-          <div className="row-actions"><button className="btn primary lg" type="submit" disabled={busy || low || !value.trim() || terms.paused || !ready}>{phase === "quoting" ? "Getting your quote..." : phase === "signing" ? "Confirm in your wallet..." : phase === "waiting" ? "Waiting for the answer..." : !ready ? "Waking the seller..." : `Buy for ${tusd(terms.price)} tUSD8`}</button></div>
+          <div className="row-actions"><button className="btn primary lg" type="submit" disabled={busy || low || fields.some((f) => !(values[f.field] ?? "").trim()) || terms.paused || !ready}>{phase === "quoting" ? "Getting your quote..." : phase === "signing" ? "Confirm in your wallet..." : phase === "waiting" ? "Waiting for the answer..." : !ready ? "Waking the seller..." : `Buy for ${tusd(terms.price)} tUSD8`}</button></div>
           {terms.paused && <Note problem>This listing is paused by its seller.</Note>}
           {phase === "waiting" && <p className="small muted">Your payment is in escrow. The seller has {terms.promise} blocks, about {Math.round(terms.promise * 1.02)} seconds, once the gateway stamps your request.</p>}
         </form>

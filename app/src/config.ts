@@ -23,6 +23,9 @@ export type ListingMeta = {
   guarantee: string[];
   notGuaranteed: string;
   input: string;
+  /// Present for listings that registered themselves. The built-in three use the page's own hints.
+  fields?: { field: string; kind: "txHash" | "pair" | "text"; maxLength?: number }[];
+  registered?: boolean;
 };
 
 export const LISTINGS: ListingMeta[] = [

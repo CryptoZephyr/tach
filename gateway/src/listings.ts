@@ -15,6 +15,7 @@ export type ListingSpec = {
   chainCheck?: "tx"; // the answer is checked against the chain before stamping
   sellerUrl: string; // where the gateway forwards the request
   sellerTimeoutMs: number;
+  registered?: boolean; // the seller registered itself, so it is forwarded to with the safe client
 };
 
 export type ListingRegistry = Record<string, ListingSpec>;

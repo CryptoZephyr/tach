@@ -1,12 +1,15 @@
-import { byId } from "../config";
-import { readTerms, loadTickets, tusd, blocksToSeconds } from "../chain";
+import { byId, LISTINGS } from "../config";
+import { readTerms, loadTickets, tusd, blocksToSeconds, fetchCatalog, metaFromGateway } from "../chain";
 import { BondBar, Ex, Note, Record, CallRow, useAsync } from "../ui";
 import { TryCall } from "../TryCall";
 
 export function Listing({ id }: { id: string }) {
-  const meta = byId(id);
-  const terms = useAsync(() => (meta ? readTerms(meta.address) : Promise.reject(new Error("Unknown listing"))), [id]);
-  const tickets = useAsync(() => (meta ? loadTickets(meta, { limit: 10 }) : Promise.resolve([])), [id]);
+  const cat = useAsync(fetchCatalog, []);
+  const found = cat.data?.listings.find((l) => l.id === id);
+  const meta = byId(id) ?? (found ? metaFromGateway(found) : undefined);
+  const terms = useAsync(() => (meta ? readTerms(meta.address) : Promise.reject(new Error("Unknown listing"))), [id, meta?.address]);
+  const tickets = useAsync(() => (meta ? loadTickets(meta, { limit: 10 }) : Promise.resolve([])), [id, meta?.address]);
+  if (!meta && cat.loading) return <section className="block"><div className="skel" aria-busy="true"><div /><div /><div /><p className="warm small muted">Looking up this listing. The gateway can take up to a minute to wake.</p></div></section>;
   if (!meta) return <section className="block"><h1>Listing not found</h1><Note problem>No listing called {id}.</Note><p><a href="#/listings">Browse the catalog</a></p></section>;
   const t = terms.data;
   return (
@@ -15,9 +18,10 @@ export function Listing({ id }: { id: string }) {
         <div>
           <span className="label">Listing</span>
           <h1>{meta.name}</h1>
+          {meta.registered && <p className="small muted" style={{ margin: "4px 0 0" }}>Registered by its seller. The gateway checks timing and that every promised field is present. Tach did not write or vet this listing.</p>}
           <p className="lede" style={{ marginTop: 12 }}>{meta.line}</p>
           <div className="row-actions" style={{ marginTop: 20 }}><a className="btn primary" href="#try" onClick={(e) => { e.preventDefault(); document.getElementById("try")?.scrollIntoView({ behavior: "smooth" }); }}>Try this call</a></div>
-          <nav aria-label="Listings" className="seg" style={{ marginTop: 16 }}>{["atlas", "lumen", "fx"].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{byId(x)?.name ?? x}</a>)}</nav>
+          <nav aria-label="Listings" className="seg" style={{ marginTop: 16 }}>{[...LISTINGS.map((l) => l.id), ...(cat.data?.listings.filter((l) => l.registered).map((l) => l.id) ?? [])].map((x) => <a key={x} href={`#/listing/${x}`} aria-current={x === id ? "page" : undefined}>{byId(x)?.name ?? x}</a>)}</nav>
         </div>
         <div>
           {terms.error && <Note problem>Could not read the chain: {terms.error}</Note>}

@@ -89,7 +89,10 @@ contract TachFactoryTest is Test {
         cg.setGateway(lumen);
 
         vm.prank(atlas);
-        cg.setGateway(lumen); // the seller can rotate its own gateway
+        cg.setGateway(lumen); // the seller can queue a witness change
+        assertEq(cg.pendingGateway(), lumen);
+        vm.roll(block.number + cg.gatewayDelay());
+        cg.applyGateway();
         assertEq(cg.gateway(), lumen);
     }
 

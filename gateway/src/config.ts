@@ -7,6 +7,7 @@ export type Config = {
   rpcUrl: string;
   chain: ChainContext;
   registry: ListingRegistry;
+  factory: Address | undefined; // the Tach factory whose listings may register themselves
   gatewayKey: Hex | undefined; // stamps and relays; required to run the stamper, optional for quote-only use
   dbPath: string;
   rateLimitPerMinute: number;
@@ -76,6 +77,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       tokenVersion: "2",
     },
     registry,
+    factory: addr("FACTORY", env.FACTORY),
     gatewayKey: env.GATEWAY_PRIVATE_KEY ? (env.GATEWAY_PRIVATE_KEY as Hex) : undefined,
     dbPath: env.DB_PATH ?? "./gateway.db",
     rateLimitPerMinute: Number(env.RATE_LIMIT_PER_MINUTE ?? 30),

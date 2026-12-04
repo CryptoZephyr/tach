@@ -2,7 +2,7 @@
 // Both calls are permissionless on chain (collect pays the listing's seller, refund pays the buyer), so the gateway
 // wallet only pays gas. Running here means no separate host is needed: this process is awake whenever tickets exist,
 // and the free plan only sleeps it after 15 idle minutes, long after every ticket has settled.
-import { parseAbi, type Address, type Hex } from "viem";
+import { parseAbi, parseAbiItem, type Address, type Hex } from "viem";
 import { LISTING_ABI, sendAndWait, type ChainClients } from "./chain.ts";
 import { listTickets } from "./call.ts";
 import type { Store } from "./store.ts";
@@ -32,6 +32,10 @@ type Row = {
   deliveryProof: Hex[] | null;
 };
 
+const BOUGHT = parseAbiItem("event Bought(bytes32 indexed ticketId, address indexed agent, uint256 price, uint64 expiresAt)");
+const SCAN_WINDOW = 900n; // eth_getLogs is capped at 1,000 blocks
+const SCAN_WINDOWS_PER_PASS = 5;
+
 const STAGES = ["delivered", "request_stamped", "bought"] as const;
 
 export class Settler {
@@ -40,10 +44,14 @@ export class Settler {
   private stopped = false;
   private readonly done = new Set<string>(); // tickets seen settled on chain
   private readonly inFlight = new Set<string>();
-  readonly counts = { collected: 0, refunded: 0, failed: 0 };
+  // Tickets seen in Bought events. This catches buys the database never recorded or recorded as failed, so no buyer
+  // depends on the gateway's own bookkeeping to get a refund.
+  private readonly chainTickets = new Map<string, Address>();
+  private scanFrom: bigint | undefined;
+  readonly counts = { collected: 0, refunded: 0, failed: 0, orphansFound: 0 };
 
   constructor(
-    private readonly deps: { store: Store; chain: ChainClients; pollMs?: number; gasBudgetWei?: bigint; log?: (m: string) => void },
+    private readonly deps: { store: Store; chain: ChainClients; listings?: () => Address[]; scanLookbackBlocks?: number; pollMs?: number; gasBudgetWei?: bigint; log?: (m: string) => void },
   ) {}
 
   start() {
@@ -80,6 +88,7 @@ export class Settler {
         const r = await listTickets(this.deps.store, undefined, stage);
         for (const row of (r.body as { tickets: Row[] }).tickets) if (!seen.has(row.ticketId)) seen.set(row.ticketId, { row, stage });
       }
+      await this.scanOrphans(BigInt(head), seen);
       for (const { row, stage } of seen.values()) {
         if (this.done.has(row.ticketId) || this.inFlight.has(row.ticketId)) continue;
         const over = this.deps.gasBudgetWei !== undefined && this.deps.chain.gasSpent.wei >= this.deps.gasBudgetWei;
@@ -123,6 +132,45 @@ export class Settler {
       }
     } finally {
       this.running = false;
+    }
+  }
+
+  /// Reads Bought events for every served listing and refunds any ticket that is still open after its window closed,
+  /// whether or not the database knows it.
+  private async scanOrphans(head: bigint, known: Map<string, unknown>): Promise<void> {
+    const listings = this.deps.listings?.() ?? [];
+    if (listings.length === 0) return;
+    const { publicClient } = this.deps.chain;
+    const lookback = BigInt(this.deps.scanLookbackBlocks ?? 20000);
+    let from: bigint = this.scanFrom ?? (head > lookback ? head - lookback : 0n);
+    for (let i = 0; i < SCAN_WINDOWS_PER_PASS && from <= head; i++) {
+      const to: bigint = from + SCAN_WINDOW - 1n < head ? from + SCAN_WINDOW - 1n : head;
+      const logs = await publicClient.getLogs({ address: listings, event: BOUGHT, fromBlock: from, toBlock: to });
+      for (const l of logs) this.chainTickets.set(l.args.ticketId as string, l.address as Address);
+      from = to + 1n;
+    }
+    this.scanFrom = from;
+    for (const [ticketId, listingAddress] of this.chainTickets) {
+      if (this.done.has(ticketId) || this.inFlight.has(ticketId)) continue;
+      if (known.has(ticketId)) continue; // the normal path handles tickets the database tracks
+      const t = await publicClient.readContract({ address: listingAddress, abi: LISTING_ABI, functionName: "tickets", args: [ticketId as Hex] });
+      if (Number(t[4]) !== 1) { this.done.add(ticketId); continue; }
+      const settlesAt = Number(await publicClient.readContract({ address: listingAddress, abi: LISTING_ABI, functionName: "settlesAt", args: [ticketId as Hex] }));
+      if (Number(head) <= settlesAt) continue;
+      if (this.deps.gasBudgetWei !== undefined && this.deps.chain.gasSpent.wei >= this.deps.gasBudgetWei) return;
+      this.counts.orphansFound++;
+      this.inFlight.add(ticketId);
+      try {
+        const { hash } = await sendAndWait(this.deps.chain, { address: listingAddress, abi: LISTING_ABI, functionName: "refund", args: [ticketId as Hex] });
+        this.counts.refunded++;
+        this.log(`refunded orphan ${ticketId} on ${listingAddress} tx ${hash}`);
+        this.done.add(ticketId);
+      } catch (e) {
+        this.counts.failed++;
+        this.log(`orphan refund failed ${ticketId}: ${(e as Error).message.split("\n")[0]}`);
+      } finally {
+        this.inFlight.delete(ticketId);
+      }
     }
   }
 }

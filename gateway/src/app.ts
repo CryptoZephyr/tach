@@ -106,8 +106,8 @@ export function createApp(deps: AppDeps) {
       return listTickets(deps.store, listing, stage);
     },
 
-    async stamps(listing?: string): Promise<Reply> {
-      return stampLog(deps.store, listing);
+    async stamps(listing?: string, limit?: number): Promise<Reply> {
+      return stampLog(deps.store, listing, limit);
     },
   };
 }

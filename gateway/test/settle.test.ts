@@ -22,3 +22,38 @@ test("never touches tickets already paid or refunded", () => {
   assert.equal(decide({ state: 2, stage: "delivered", head: 100, settlesAt: 120 }), "skip");
   assert.equal(decide({ state: 3, stage: "bought", head: 500, settlesAt: 120 }), "skip");
 });
+
+import { Settler } from "../src/settle.ts";
+import { Store } from "../src/store.ts";
+import type { ChainClients } from "../src/chain.ts";
+
+test("refunds an open ticket the database never recorded, once its window has closed", async () => {
+  const LISTING = "0x1111111111111111111111111111111111111111";
+  const OLD = "0x" + "aa".repeat(32);
+  const FRESH = "0x" + "bb".repeat(32);
+  const PAID = "0x" + "cc".repeat(32);
+  const sent: string[] = [];
+  const state: Record<string, number> = { [OLD]: 1, [FRESH]: 1, [PAID]: 2 };
+  const settles: Record<string, number> = { [OLD]: 500, [FRESH]: 5_000, [PAID]: 500 };
+  const logs = [OLD, FRESH, PAID].map((ticketId) => ({ address: LISTING, args: { ticketId } }));
+  const chain = {
+    account: { address: "0x2222222222222222222222222222222222222222" },
+    gasSpent: { wei: 0n },
+    nonce: { next: 0 },
+    withLock: <T>(fn: () => Promise<T>) => fn(),
+    walletClient: { chain: undefined, writeContract: async (p: { args: string[] }) => { sent.push(p.args[0]!); return "0xhash"; } },
+    publicClient: {
+      getBlockNumber: async () => 1_000n,
+      getLogs: async () => logs,
+      readContract: async (p: { functionName: string; args: string[] }) =>
+        p.functionName === "tickets" ? [0, 0, 0, 0, state[p.args[0]!]] : BigInt(settles[p.args[0]!]!),
+      waitForTransactionReceipt: async () => ({ status: "success", gasUsed: 1n, effectiveGasPrice: 1n }),
+    },
+  } as unknown as ChainClients;
+  const settler = new Settler({ store: new Store(":memory:"), chain, listings: () => [LISTING as `0x${string}`], scanLookbackBlocks: 500, log: () => {} });
+  await settler.pass();
+  assert.deepEqual(sent, [OLD]);
+  assert.equal(settler.counts.orphansFound, 1);
+  await settler.pass(); // does not refund twice
+  assert.deepEqual(sent, [OLD]);
+});

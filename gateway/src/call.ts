@@ -6,7 +6,7 @@ import type { ListingRegistry } from "./listings.ts";
 import { MAX_UINT256 } from "./quote.ts";
 import type { Stamper } from "./stamper.ts";
 import type { Store } from "./store.ts";
-import { callSeller, type SellerReply } from "./sellers.ts";
+import { callSeller, callSellerSafe, type SellerReply } from "./sellers.ts";
 
 export type Reply = { status: number; body: unknown };
 
@@ -100,7 +100,7 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
   const reqLeaf = requestLeaf(ticketId, row.request_hash);
   deps.stamper.enqueue(row.listing_address, "request", ticketId, reqLeaf);
   const input = JSON.parse(row.input_json) as Record<string, string>;
-  const seller = deps.seller ?? callSeller;
+  const seller = deps.seller ?? (spec.registered ? callSellerSafe : callSeller);
   // The buyer's promise starts when the request leaves the gateway, not when its stamp lands.
   const forwardBlock = Number(await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 }));
   const [reqProof, answer] = await Promise.all([
@@ -183,10 +183,13 @@ export async function getProof(store: Store, ticketId: string): Promise<Reply> {
 }
 
 /// Public stamp log: every anchored root with its block, transaction, leaves and any extra signatures.
-export async function stampLog(store: Store, listing?: string): Promise<Reply> {
-  const rows = listing
-    ? (await store.db.prepare("SELECT * FROM batches WHERE listing_address = ? ORDER BY id").all(listing))
-    : (await store.db.prepare("SELECT * FROM batches ORDER BY id").all());
+export async function stampLog(store: Store, listing?: string, limit?: number): Promise<Reply> {
+  // With a limit, return only the newest batches, still oldest first.
+  const order = limit ? "ORDER BY id DESC LIMIT " + Math.min(Math.max(Math.floor(limit), 1), 200) : "ORDER BY id";
+  let rows = listing
+    ? (await store.db.prepare(`SELECT * FROM batches WHERE listing_address = ? ${order}`).all(listing))
+    : (await store.db.prepare(`SELECT * FROM batches ${order}`).all());
+  if (limit) rows = rows.reverse();
   return {
     status: 200,
     body: {
