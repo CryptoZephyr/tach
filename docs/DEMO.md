@@ -4,7 +4,7 @@ Five minutes, start to finish. You need a browser wallet such as MetaMask. Nothi
 
 ## 1. See what is happening
 
-Open https://tach-design.vercel.app. The panel on the right is live: calls guaranteed, delivered on time, refunded automatically, and the bond money backing the sellers. Every number is read from the contracts. Open the **Live** page to see the latest calls in plain words.
+Open https://tach-hq.vercel.app. The panel on the right is live: calls guaranteed, delivered on time, refunded automatically, and the bond money backing the sellers. Every number is read from the contracts. Open the **Live** page to see the latest calls in plain words.
 
 ## 2. Get ready
 
