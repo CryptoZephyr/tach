@@ -1,51 +1,168 @@
 # Tach
 
-Late answer? Money back.
+**A money-back guarantee for paid AI agent calls: the seller puts up a bond, and if the answer is late, a contract refunds you plus extra.**
 
-Tach is a money-back guarantee for paid AI agent calls on QDay Aevum. An agent pays for an API call with one gasless signature. The payment sits in escrow. If a valid answer arrives inside the seller's deadline, the seller is paid. If not, anyone can trigger a refund, and the buyer gets the price back plus compensation from the seller's bond. Nobody files a claim.
+[Open the app](https://tach-hq.vercel.app) · [Live numbers](https://tach-hq.vercel.app/#/live) · [Gateway health](https://tach-gateway.onrender.com/health) · [Contracts](#deployments) · [Proof](docs/PROOF.md)
 
-Entry for the Aevum Builder Challenge #1 on DoraHacks.
+<img src="docs/screenshots/home.png" alt="Tach home page: the headline Late answer? Money back, and a live panel of calls guaranteed, delivered on time, refunded automatically and tUSD8 backing the sellers" width="820">
 
-- Live app: https://tach-design.vercel.app
-- Gateway: https://tach-gateway.onrender.com/health
-- Network: Aevum testnet, chain 44005
+Built for the Aevum Builder Challenge #1 on DoraHacks. Runs on the QDay Aevum testnet (chain 44005) with test tokens.
 
-## Try it in three minutes
+## The problem
 
-1. Open the app and press **Start here**.
-2. Connect a wallet, switch to Aevum testnet and get a little test tUSD8 (the Start page has a button for it).
-3. Open a call, press **Buy**, and watch the clock. The page shows the answer, then whether the seller was paid or you were refunded.
+- AI agents now pay per call for APIs and data. If the answer comes late or never, the money is simply gone.
+- A rating or a review can't help an agent that has to decide in the next second.
+- Refund promises live in terms of service. Getting one means a support ticket, a human and a wait.
+- A seller who never meant to deliver loses nothing.
 
-A longer walkthrough with a way to force a refund is in [docs/DEMO.md](docs/DEMO.md).
+Tach makes the promise something the chain enforces. The seller names a deadline and locks a bond. The buyer's payment waits in escrow. A late answer pays the buyer back, with no claim to file.
+
+## What Tach does
+
+Tach is a delivery guarantee for paid API calls, like "30 minutes or it's free", enforced by code.
+
+- **Buyers** sign one gasless payment per call. The price goes into escrow. If the seller is on time they are paid, and if not you get the price back plus compensation from their bond.
+- **Sellers** create a listing with a price, a deadline in blocks and a bond that covers the compensation. A listing can only sell while its free bond covers the next compensation.
+- **The gateway** is the witness. It starts a block clock when it forwards the request, checks the answer, and publishes signed, Merkle-anchored stamps for the request and the delivery. It cannot move your money. The contract only pays out on proofs against those anchored roots.
+- **Anyone** can trigger a refund once a ticket has expired without a valid delivery. If the gateway goes down, every open ticket refunds.
+
+<img src="docs/screenshots/two-endings.png" alt="One Atlas call with two endings: delivered on time and the seller is paid, or late and the buyer gets the price back plus compensation" width="820">
+
+## A guided tour
+
+Five minutes, no real money. You need a browser wallet such as MetaMask. Everything runs on Aevum testnet.
+
+### 1. Open the app and press Start here
+
+The Start page is a five-step checklist. Each step turns green when it is done: get a wallet, connect it, switch to Aevum testnet, get some test tUSD8, make your first call.
+
+<img src="docs/screenshots/start.png" alt="The Start page walking a new user through five steps" width="820">
+
+### 2. Get test money
+
+The Start page has a button that sends 0.02 tUSD8 to your wallet from a faucet wallet. One claim per address, three per IP address per day. A call costs 0.001 to 0.005.
+
+### 3. Pick a call and buy it
+
+Open a call. Atlas explains an Aevum transaction and checks the answer against the chain. Lumen gives a short model reply. FX returns an exchange rate. Paste an input, press the buy button and sign once. There is no gas to pay.
+
+<img src="docs/screenshots/call.png" alt="The Atlas call page with its terms, bond and the Try this call button" width="820">
+
+### 4. Watch the clock
+
+The page shows the escrow, the 10 block deadline and the answer. It ends with either "Delivered on time, the seller was paid" or "Late, your refund is on its way".
+
+### 5. See the whole record
+
+The Live page lists the latest calls in plain language, with a timeline for each. Every figure is read from the contracts, not typed in.
+
+<img src="docs/screenshots/live.png" alt="The Live page with chain-read totals and the latest calls" width="820">
+
+[docs/DEMO.md](docs/DEMO.md) has a longer script, including a way to force a refund.
 
 ## What a guaranteed call covers
 
-1. Bad input is rejected before payment.
+1. Bad input is rejected before any payment, and no ticket is created.
 2. The answer arrives within the seller's promise, counted in Aevum blocks.
 3. Every field the listing promised is present.
-4. For checkable data, the answer matches the chain.
+4. For Atlas, the answer matches the chain.
 
-Answer quality is not guaranteed. Timing and promised fields are.
+Answer quality is not guaranteed. Timing and promised fields are. Each call page lists what that listing checks.
 
-## What is in the repo
+## How one call moves
+
+```mermaid
+sequenceDiagram
+    actor Buyer
+    participant GW as Gateway
+    participant Seller
+    participant C as CallGuarantee contract
+
+    Buyer->>GW: Ask for a quote (input is validated first)
+    GW-->>Buyer: Exact payment to sign
+    Buyer->>GW: Signed EIP-3009 payment
+    GW->>C: buy (gateway pays gas, price goes to escrow)
+    GW->>C: anchor request root (the clock starts at this block)
+    GW->>Seller: Forward the request
+    Seller-->>GW: Answer
+    alt Valid answer inside the promise
+        GW->>C: anchor delivery root
+        GW->>C: collect with Merkle proofs
+        C-->>Seller: Price, less the fee
+    else Late, wrong or silent
+        Note over C: No valid delivery stamp
+        GW->>C: refund after the collect window (anyone can call it)
+        C-->>Buyer: Price plus compensation from the bond
+    end
+```
+
+More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## What users control
+
+These are enforced by `CallGuarantee`, not by the gateway or the app.
+
+- A listing can't sell unless its free bond covers the next compensation (`BondCannotCover`).
+- A seller can only withdraw free bond. Bond reserved for open tickets stays locked.
+- Only the listing's gateway can anchor roots (`NotGateway`), and each root can be anchored once (`AlreadyAnchored`).
+- A collect needs Merkle proofs against anchored roots (`RootNotAnchored`, `NotInRoot`). A delivery stamped before its request (`DeliveryBeforeRequest`) or after the deadline (`DeliveredTooLate`) is refused.
+- A ticket can't be bought twice (`TicketExists`), and a collect can't run once its window has closed (`CollectWindowClosed`).
+- A refund is open to anyone after the ticket's lifetime, the promise and the collect window have passed.
+- The fee has a hard ceiling of 10% (`MAX_FEE_BPS`).
+- Buying is gasless for the buyer: the payment is an EIP-3009 authorization whose nonce is bound to the listing and ticket.
+- The seller can pause a listing, and the gateway key can only be changed by the seller, with an event.
+
+## What happens when a seller misbehaves
+
+Six cases ran live on Aevum testnet against a lab listing, with the seller told to misbehave on purpose. Each case is one real call.
+
+| Case | What the seller did | Result |
+| --- | --- | --- |
+| Honest delivery | Answered correctly and fast | Paid |
+| Bad input | Never reached | Refused before payment, no ticket |
+| Missing promised field | Left a field out | Refunded automatically |
+| Lying seller | Answered with a status that contradicts the chain | Refunded automatically |
+| Late answer | Answered after the promise | Refunded automatically |
+| Seller never answers | Silent | Refunded automatically |
+
+Across the six cases the buyer ended up 0.003 tUSD8 ahead: four compensations of 0.001 minus the one call that was delivered and paid. Transaction links and the run script are in [docs/PROOF.md](docs/PROOF.md).
+
+## Proof
+
+- **Six failure cases:** all pass, live on the testnet.
+- **200-call soak, first run:** 4 calls at a time. 163 answered on time (81.5%), 37 ended refunded, 0 stuck. The late calls came from the gateway's own throughput: request and delivery anchors queued behind each other. Every late call was still refunded automatically.
+- **60-call soak, after the fix:** each listing and kind of batch now anchors on its own. 58 of 60 on time (96.7%), 2 refunded, 0 stuck. The 200-call run was not repeated on the new code, so treat 96.7% as a measured improvement and not a capacity guarantee.
+- **Tests:** 50 contract tests pass (2 skipped), 22 gateway tests pass.
+
+Read the details, including what went wrong first, in [docs/PROOF.md](docs/PROOF.md).
+
+## Deployments
+
+Aevum testnet, chain 44005. RPC `https://rpc-test.qday.info`, explorer `https://explorer-test.qday.info`.
+
+| Contract | Address |
+| --- | --- |
+| tUSD8 (existing token, 6 decimals, EIP-3009) | [`0x4565...3483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
+| TachFactory | [`0x9fF6...2ce3`](https://explorer-test.qday.info/address/0x9fF69E75CE02389d25337cc97D49acc15b982ce3) |
+| SessionVault | [`0xcEC4...6Ebf`](https://explorer-test.qday.info/address/0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf) |
+| Atlas listing | [`0x9F1E...3c13`](https://explorer-test.qday.info/address/0x9F1E152e1B2feBd363B069F613aF48ff526a3c13) |
+| Lumen listing | [`0x7c2d...291d`](https://explorer-test.qday.info/address/0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d) |
+| FX listing | [`0x2e41...27f5`](https://explorer-test.qday.info/address/0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5) |
+
+Full addresses, creation transactions and the retired development listings are in [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
+
+## Repository layout
 
 | Folder | What it is |
 | --- | --- |
 | `contracts/` | Foundry project: `CallGuarantee` (escrow, bond, stamps, collect, refund), `TachFactory`, `SessionVault` |
-| `gateway/` | The witness: quote, buy, stamp, forward, check, prove, and settle. Includes the lab tools in `gateway/test/lab/` |
+| `gateway/` | The witness: quote, buy, stamp, forward, check, prove and settle. Also the faucet. Lab tools are in `gateway/test/lab/` |
 | `sellers/` | Three sample sellers: Atlas (chain lookup), Lumen (model reply), FX (exchange rate) |
-| `agent/` | A small SDK: `ask(listing, input)` buys one guaranteed call |
-| `app/` | The website: catalog, live numbers, try-a-call, agent budgets, seller portal |
-| `docs/` | Architecture, threat model, proof of the test runs, deployments, brand |
+| `agent/` | A small SDK: `ask({ listing, input, account })` buys one guaranteed call |
+| `app/` | The website: Start walkthrough, calls, live numbers, agent budgets, seller portal |
+| `docs/` | Architecture, threat model, proof, demo script, deployments, brand |
 
-## Read next
-
-- [Architecture](docs/ARCHITECTURE.md): how one call moves through the system.
-- [Threat model](docs/THREAT_MODEL.md): who is trusted for what, and what is still open.
-- [Proof](docs/PROOF.md): the six failure cases and a 200-call soak, run live on the testnet.
-- [Deployments](docs/DEPLOYMENTS.md): contract addresses and transactions.
-
-## Run it yourself
+## Run it locally
 
 ```bash
 git clone --recurse-submodules https://github.com/CryptoZephyr/tach
@@ -54,21 +171,40 @@ cd tach
 # contracts, 50 tests
 (cd contracts && forge test)
 
-# gateway unit tests
+# gateway unit tests, 22 tests
 (cd gateway && npm ci && npm test)
 
 # the site
 (cd app && npm ci && npm run dev)
 ```
 
-Contracts compile with solc 0.8.24 and `evm_version = "shanghai"`. Keys come only from environment variables and are never written to files.
+Contracts compile with solc 0.8.24 and `evm_version = "shanghai"`. Aevum is a Shanghai EVM, so there is no MCOPY, TSTORE or blob opcode.
 
-## Network
+## Environment variables
 
-- RPC `https://rpc-test.qday.info`, explorer `https://explorer-test.qday.info`
-- tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483`, 6 decimals, EIP-3009
-- TachFactory `0x9fF69E75CE02389d25337cc97D49acc15b982ce3`
+Keys come only from environment variables. Nothing writes a key to a file.
 
-## Limits
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `RPC_URL`, `CHAIN_ID`, `PORT` | gateway, sellers | Chain connection and listen port |
+| `DATABASE_URL` | gateway | Where tickets and stamps are stored |
+| `LISTINGS` | gateway | Which listings the gateway serves |
+| `SETTLER_PRIVATE_KEY`, `SETTLE`, `SETTLE_POLL_MS`, `SETTLE_GAS_BUDGET_WEI` | gateway | The settler that collects and refunds |
+| `FAUCET_PRIVATE_KEY`, `FAUCET_AMOUNT`, `FAUCET_PER_IP_PER_DAY` | gateway | The free test tUSD8 faucet |
+| `AGENT_PRIVATE_KEY`, `GATEWAY_URL` | agent examples | The buyer key and the gateway the example agent calls |
+| `ALLOW_FAULT_CONTROL`, `FAULT`, `SLOW_MS` | sellers | Fault injection for the lab runs only |
 
-This is a testnet build with test tokens. The gateway is a trusted witness: it stamps what it checked, and its stamps are public. If it goes down, every open ticket refunds. See the threat model for the open items.
+## Honest limits
+
+- This is a testnet build with test tokens.
+- The gateway is a trusted witness. It stamps what it checked, and its stamps are public. A seller who rotates the witness key can leave tickets open for up to one ticket lifetime. The threat model suggests a timelock on `setGateway`.
+- Answer quality is not guaranteed, only timing and the fields a listing promised. A false answer that has every promised field and arrives on time still passes.
+- At 4 calls at a time the first soak missed the 10 block promise on 18.5% of calls to an honest seller. The fix improved that on a 60-call run, and the 200-call run has not been repeated.
+- A crash between the purchase and the stamp can leave a bought ticket the gateway never records. Anyone can still refund it, and the settler does not scan the chain for such tickets yet.
+- The sample sellers run on a free plan and sleep when idle. The first call after a long quiet period can take up to a minute to start.
+
+See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for who is trusted for what and the items still open.
+
+## Licence
+
+No licence file yet. All rights reserved until one is added.
