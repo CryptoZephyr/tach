@@ -207,4 +207,4 @@ See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for who is trusted for what and
 
 ## Licence
 
-No licence file yet. All rights reserved until one is added.
+MIT. See [LICENSE](LICENSE).
