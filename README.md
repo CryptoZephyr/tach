@@ -140,14 +140,16 @@ Read the details, including what went wrong first, in [docs/PROOF.md](docs/PROOF
 
 Aevum testnet, chain 44005. RPC `https://rpc-test.qday.info`, explorer `https://explorer-test.qday.info`.
 
-| Contract | Address |
-| --- | --- |
-| tUSD8 (existing token, 6 decimals, EIP-3009) | [`0x4565...3483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
-| TachFactory | [`0x9fF6...2ce3`](https://explorer-test.qday.info/address/0x9fF69E75CE02389d25337cc97D49acc15b982ce3) |
-| SessionVault | [`0xcEC4...6Ebf`](https://explorer-test.qday.info/address/0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf) |
-| Atlas listing | [`0x9F1E...3c13`](https://explorer-test.qday.info/address/0x9F1E152e1B2feBd363B069F613aF48ff526a3c13) |
-| Lumen listing | [`0x7c2d...291d`](https://explorer-test.qday.info/address/0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d) |
-| FX listing | [`0x2e41...27f5`](https://explorer-test.qday.info/address/0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5) |
+| Contract | Address | Transaction |
+| --- | --- | --- |
+| tUSD8 (existing token, 6 decimals, EIP-3009) | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) | Not deployed by us |
+| TachFactory | [`0x9fF69E75CE02389d25337cc97D49acc15b982ce3`](https://explorer-test.qday.info/address/0x9fF69E75CE02389d25337cc97D49acc15b982ce3) | [`0xb9889979e3214e230772a9c971935975f9b92cdbf1f9ffc8ad3c674544acd697`](https://explorer-test.qday.info/tx/0xb9889979e3214e230772a9c971935975f9b92cdbf1f9ffc8ad3c674544acd697) |
+| SessionVault | [`0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf`](https://explorer-test.qday.info/address/0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf) | [`0xb92912b291d145f9b45a6aebddd9dd03bbac3271d496ddfccd268a7c4bcab80c`](https://explorer-test.qday.info/tx/0xb92912b291d145f9b45a6aebddd9dd03bbac3271d496ddfccd268a7c4bcab80c) |
+| Atlas listing | [`0x9F1E152e1B2feBd363B069F613aF48ff526a3c13`](https://explorer-test.qday.info/address/0x9F1E152e1B2feBd363B069F613aF48ff526a3c13) | [`0xcae95a4eede84730f433888ca0f7d8572ffc8613a4a629c53228586bc588552a`](https://explorer-test.qday.info/tx/0xcae95a4eede84730f433888ca0f7d8572ffc8613a4a629c53228586bc588552a) |
+| Lumen listing | [`0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d`](https://explorer-test.qday.info/address/0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d) | [`0xcfa509212dbfc892778adba7fec2f7c0340214e181a3840590994507dd5b3cc6`](https://explorer-test.qday.info/tx/0xcfa509212dbfc892778adba7fec2f7c0340214e181a3840590994507dd5b3cc6) |
+| FX listing | [`0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5`](https://explorer-test.qday.info/address/0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5) | [`0xe4edba34e42e577f78ccf54641d828044de78f176bf56c6fabdef0b94b044ee4`](https://explorer-test.qday.info/tx/0xe4edba34e42e577f78ccf54641d828044de78f176bf56c6fabdef0b94b044ee4) |
+
+The transaction column shows the deployment for the factory and vault, and the `createListing` call for each listing. The lab listing used for the proof runs is in [docs/PROOF.md](docs/PROOF.md) with its own transactions.
 
 Full addresses, creation transactions and the retired development listings are in [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
 

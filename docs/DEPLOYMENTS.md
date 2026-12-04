@@ -2,11 +2,11 @@
 
 ## Aevum testnet (chain 44005)
 
-| Contract | Address | Notes |
-|---|---|---|
-| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` | Existing token, 6 decimals, EIP-3009 |
-| TachFactory | `0x9fF69E75CE02389d25337cc97D49acc15b982ce3` | Permissionless listings. Fee recipient `0xB3d77D3058ee580bD28ba9C4b69281424f7eF7F0` |
-| SessionVault | `0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf` | Owner `0xB3d77D3058ee580bD28ba9C4b69281424f7eF7F0`. Verified on Blockscout |
+| Contract | Address | Deployed in | Notes |
+|---|---|---|---|
+| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` | Existing token, not deployed by us | Existing token, 6 decimals, EIP-3009 |
+| TachFactory | `0x9fF69E75CE02389d25337cc97D49acc15b982ce3` | block 4540233, tx `0xb9889979e3214e230772a9c971935975f9b92cdbf1f9ffc8ad3c674544acd697` | Permissionless listings. Fee recipient `0xB3d77D3058ee580bD28ba9C4b69281424f7eF7F0` |
+| SessionVault | `0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf` | block 4540640, tx `0xb92912b291d145f9b45a6aebddd9dd03bbac3271d496ddfccd268a7c4bcab80c` | Owner `0xB3d77D3058ee580bD28ba9C4b69281424f7eF7F0`. Verified on Blockscout |
 
 Explorer: https://explorer-test.qday.info/address/0x9fF69E75CE02389d25337cc97D49acc15b982ce3 (verified, Blockscout)
 
