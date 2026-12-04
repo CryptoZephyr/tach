@@ -20,7 +20,7 @@ export type StamperDeps = {
 /// Batches leaves per listing and kind. At most one anchor per block per listing and kind.
 export class Stamper {
   private timer: ReturnType<typeof setInterval> | undefined;
-  private flushing = false;
+  private inFlight = new Set<string>();
   private lastAnchored = new Map<string, number>();
 
   constructor(private readonly deps: StamperDeps) {}
@@ -43,16 +43,20 @@ export class Stamper {
 
   /// Anchors every pending batch. Safe to call repeatedly; a restart picks up whatever is still pending.
   async flush(): Promise<void> {
-    if (this.flushing) return;
-    this.flushing = true;
-    try {
-      const groups = (await this.deps.store.db
-        .prepare("SELECT DISTINCT listing_address AS listing, kind FROM pending_leaves")
-        .all()) as { listing: Address; kind: StampKind }[];
-      for (const g of groups) await this.anchorGroup(g.listing, g.kind);
-    } finally {
-      this.flushing = false;
-    }
+    const groups = (await this.deps.store.db
+      .prepare("SELECT DISTINCT listing_address AS listing, kind FROM pending_leaves")
+      .all()) as { listing: Address; kind: StampKind }[];
+    // Each listing and kind anchors on its own, so a request anchor waiting for its receipt
+    // never delays a delivery anchor. A group still in flight is skipped until it finishes.
+    const runs = groups.flatMap((g) => {
+      const key = `${g.listing}:${g.kind}`;
+      if (this.inFlight.has(key)) return [];
+      this.inFlight.add(key);
+      return [this.anchorGroup(g.listing, g.kind).finally(() => this.inFlight.delete(key))];
+    });
+    const results = await Promise.allSettled(runs);
+    const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+    if (failed) throw failed.reason;
   }
 
   private async anchorGroup(listing: Address, kind: StampKind) {
