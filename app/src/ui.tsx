@@ -102,7 +102,7 @@ export function callSentence(t: TicketView, name: string) {
   const prom = blocksToSeconds(t.promise);
   if (t.state === "refunded") return `${name} call missed its ${prom} s promise. The buyer got ${tusd(t.price + t.compensation)} tUSD8 back.`;
   if (t.refundOpen) return `${name} call missed its ${prom} s promise. A refund is waiting and anyone can trigger it.`;
-  if (t.deliveredAt != null) return `${name} call answered in ${blocksToSeconds(t.deliveredAt)} s, promise was ${prom} s. ${t.state === "collected" ? "Seller paid." : "Waiting for the seller to collect."}`;
+  if (t.deliveredAt != null) return `${name} call answered in ${blocksToSeconds(t.deliveredAt)}\u00a0s, promise was ${prom}\u00a0s. ${t.state === "collected" ? "Seller paid." : "Waiting for the seller to collect."}`;
   if (t.state === "collected") return `${name} call answered inside its ${prom} s promise. Seller paid.`;
   return `${name} call in progress. It has ${prom} s to deliver.`;
 }

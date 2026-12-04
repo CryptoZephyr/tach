@@ -37,18 +37,18 @@ export function App() {
           <a href="#/live" aria-current={cur("/live")}>Live</a>
           <a href="#/app" aria-current={cur("/app")}>My agents</a>
           <a href="#/sell" aria-current={cur("/sell")}>Sell</a>
-          <a className="btn primary go nav-cta" href="#/start">Start here</a>
+          {seg[0] !== "start" && <a className="btn primary go nav-cta" href="#/start">Start here</a>}
         </nav>
       </header>
       <main>{page}</main>
     </div>
       <footer className="hero-footer">
         <div className="wrap">
-          <div className="foot-hero">
+          {seg[0] !== "start" && seg[0] !== "listing" && <div className="foot-hero">
             <h2>Make one call. Watch the clock.</h2>
             <p>It takes about three minutes, and a refund needs no paperwork.</p>
             <div className="row-actions"><a className="btn light go lg" href="#/start">Start here</a><a className="btn ghost lg" href="#/sell">Sell a call</a></div>
-          </div>
+          </div>}
           <div className="foot-cols">
             <div><div className="label">Product</div><a href="#/start">Start here</a><a href="#/listings">Calls</a><a href="#/live">Live numbers</a><a href="#/app">My agents</a><a href="#/sell">Sell a call</a></div>
             <div><div className="label">Learn</div><a href="#/">How it works</a><a href="#/listing/lumen">What is not guaranteed</a></div>

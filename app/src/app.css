@@ -182,3 +182,4 @@ html,body{overflow-x:clip}
 .strip-in{max-width:1040px;margin:0 auto;padding:0 16px;display:flex;gap:24px 40px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 @media(min-width:720px){.strip-in{padding:0 32px}}
 .strip-in>div:first-child{max-width:46ch}
+@media(max-width:640px){.nav-cta{display:none}}
