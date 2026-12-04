@@ -6,7 +6,7 @@ import fs from "node:fs";
 export const RPC = process.env.RPC_URL ?? "https://rpc-test.qday.info";
 export const EXPLORER = "https://explorer-test.qday.info";
 export const TOKEN = "0x456569838f1d43009A91ebA4263147Afd7233483" as Address;
-export const FACTORY = "0x9fF69E75CE02389d25337cc97D49acc15b982ce3" as Address;
+export const FACTORY = "0xD2a33034b37E8dBDA28B2959fFbb60aFc4311d8C" as Address;
 export const chain = defineChain({ id: 44005, name: "aevum", nativeCurrency: { name: "A", symbol: "A", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } });
 export const pub = createPublicClient({ chain, transport: http(RPC) });
 

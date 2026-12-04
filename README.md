@@ -143,13 +143,13 @@ Aevum testnet, chain 44005. RPC `https://rpc-test.qday.info`, explorer `https://
 | Contract | Address | Transaction |
 | --- | --- | --- |
 | tUSD8 (existing token, 6 decimals, EIP-3009) | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) | Not deployed by us |
-| TachFactory | [`0x9fF69E75CE02389d25337cc97D49acc15b982ce3`](https://explorer-test.qday.info/address/0x9fF69E75CE02389d25337cc97D49acc15b982ce3) | [`0xb9889979e3214e230772a9c971935975f9b92cdbf1f9ffc8ad3c674544acd697`](https://explorer-test.qday.info/tx/0xb9889979e3214e230772a9c971935975f9b92cdbf1f9ffc8ad3c674544acd697) |
+| TachFactory | [`0xD2a33034b37E8dBDA28B2959fFbb60aFc4311d8C`](https://explorer-test.qday.info/address/0xD2a33034b37E8dBDA28B2959fFbb60aFc4311d8C) | [`0x6785258650370557fffb4b52e1291d4057cc39d037a7cf9d8c0f9777ba6e56cf`](https://explorer-test.qday.info/tx/0x6785258650370557fffb4b52e1291d4057cc39d037a7cf9d8c0f9777ba6e56cf) |
 | SessionVault | [`0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf`](https://explorer-test.qday.info/address/0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf) | [`0xb92912b291d145f9b45a6aebddd9dd03bbac3271d496ddfccd268a7c4bcab80c`](https://explorer-test.qday.info/tx/0xb92912b291d145f9b45a6aebddd9dd03bbac3271d496ddfccd268a7c4bcab80c) |
-| Atlas listing | [`0x9F1E152e1B2feBd363B069F613aF48ff526a3c13`](https://explorer-test.qday.info/address/0x9F1E152e1B2feBd363B069F613aF48ff526a3c13) | [`0xcae95a4eede84730f433888ca0f7d8572ffc8613a4a629c53228586bc588552a`](https://explorer-test.qday.info/tx/0xcae95a4eede84730f433888ca0f7d8572ffc8613a4a629c53228586bc588552a) |
-| Lumen listing | [`0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d`](https://explorer-test.qday.info/address/0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d) | [`0xcfa509212dbfc892778adba7fec2f7c0340214e181a3840590994507dd5b3cc6`](https://explorer-test.qday.info/tx/0xcfa509212dbfc892778adba7fec2f7c0340214e181a3840590994507dd5b3cc6) |
-| FX listing | [`0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5`](https://explorer-test.qday.info/address/0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5) | [`0xe4edba34e42e577f78ccf54641d828044de78f176bf56c6fabdef0b94b044ee4`](https://explorer-test.qday.info/tx/0xe4edba34e42e577f78ccf54641d828044de78f176bf56c6fabdef0b94b044ee4) |
+| Atlas listing | [`0x67f73d1fCdbE4539B8560079B08A6AfDD55Bb53A`](https://explorer-test.qday.info/address/0x67f73d1fCdbE4539B8560079B08A6AfDD55Bb53A) | [`0xca301a1be5fc0de1655b01dc82aa3ce3ce69959f18f24820d9d5b008c800f754`](https://explorer-test.qday.info/tx/0xca301a1be5fc0de1655b01dc82aa3ce3ce69959f18f24820d9d5b008c800f754) |
+| Lumen listing | [`0xa1c2Ec201127E49a02A1a8A333C702c7D224Ab9a`](https://explorer-test.qday.info/address/0xa1c2Ec201127E49a02A1a8A333C702c7D224Ab9a) | [`0x187bb05920726cca25305e4708deea8305bf37e422932ce73ae4a764b91c4e2c`](https://explorer-test.qday.info/tx/0x187bb05920726cca25305e4708deea8305bf37e422932ce73ae4a764b91c4e2c) |
+| FX listing | [`0x5335aa5e0923e45D60eD6FB712417EEC53535fB5`](https://explorer-test.qday.info/address/0x5335aa5e0923e45D60eD6FB712417EEC53535fB5) | [`0xef1ab6dc37bf31d901a7b11c9be09c343b252067d0fd3513c81dd733142df5c6`](https://explorer-test.qday.info/tx/0xef1ab6dc37bf31d901a7b11c9be09c343b252067d0fd3513c81dd733142df5c6) |
 
-The transaction column shows the deployment for the factory and vault, and the `createListing` call for each listing. The lab listing used for the proof runs is in [docs/PROOF.md](docs/PROOF.md) with its own transactions.
+The transaction column shows the deployment for the factory and vault, and the `createListing` call for each listing. The listings are owned by their own seller wallet, `0xA6E4dA59AC5Aa505d0A3E0D2a2Fec6f8F5F1EcE5`, which is not the gateway wallet. The lab listing used for the proof runs is in [docs/PROOF.md](docs/PROOF.md) with its own transactions.
 
 Full addresses, creation transactions and the retired development listings are in [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
 
@@ -190,7 +190,8 @@ Keys come only from environment variables. Nothing writes a key to a file.
 | --- | --- | --- |
 | `RPC_URL`, `CHAIN_ID`, `PORT` | gateway, sellers | Chain connection and listen port |
 | `DATABASE_URL` | gateway | Where tickets and stamps are stored |
-| `LISTINGS` | gateway | Which listings the gateway serves |
+| `FACTORY`, `ATLAS_LISTING`, `LUMEN_LISTING`, `FX_LISTING` | gateway | The factory whose sellers may register, and the built-in listings |
+| `GATEWAY_MLDSA_SEED`, `ONCHAIN_MLDSA_CHECK` | gateway | Post-quantum signing of every batch root, and an on-chain check before it is anchored |
 | `SETTLER_PRIVATE_KEY`, `SETTLE`, `SETTLE_POLL_MS`, `SETTLE_GAS_BUDGET_WEI` | gateway | The settler that collects and refunds |
 | `FAUCET_PRIVATE_KEY`, `FAUCET_AMOUNT`, `FAUCET_PER_IP_PER_DAY` | gateway | The free test tUSD8 faucet |
 | `AGENT_PRIVATE_KEY`, `GATEWAY_URL` | agent examples | The buyer key and the gateway the example agent calls |

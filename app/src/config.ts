@@ -12,7 +12,7 @@ export const aevum = defineChain({
 });
 
 export const TOKEN: Address = "0x456569838f1d43009A91ebA4263147Afd7233483";
-export const FACTORY: Address = "0x9fF69E75CE02389d25337cc97D49acc15b982ce3";
+export const FACTORY: Address = "0xD2a33034b37E8dBDA28B2959fFbb60aFc4311d8C";
 export const GATEWAY_WALLET: Address = "0xB3d77D3058ee580bD28ba9C4b69281424f7eF7F0";
 
 export type ListingMeta = {
@@ -30,21 +30,21 @@ export type ListingMeta = {
 
 export const LISTINGS: ListingMeta[] = [
   {
-    id: "atlas", name: "Atlas", address: "0x9F1E152e1B2feBd363B069F613aF48ff526a3c13",
+    id: "atlas", name: "Atlas", address: "0x67f73d1fCdbE4539B8560079B08A6AfDD55Bb53A",
     line: "Explains an Aevum transaction, checked against the chain.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present", "The transaction facts match the chain"],
     notGuaranteed: "Anything outside the transaction facts the gateway can check.",
     input: "A transaction hash",
   },
   {
-    id: "lumen", name: "Lumen", address: "0x7c2d5e5aa7E065972d4d1447A3d00E43370B291d",
+    id: "lumen", name: "Lumen", address: "0xa1c2Ec201127E49a02A1a8A333C702c7D224Ab9a",
     line: "A model reply to a short prompt, through SERV.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present"],
     notGuaranteed: "Answer quality. A late or malformed reply is refunded. A wrong or weak reply is not.",
     input: "A prompt of up to 2000 characters",
   },
   {
-    id: "fx", name: "FX", address: "0x2e4153F3a3B1a51368AbD355E677f8Ad8FF027f5",
+    id: "fx", name: "FX", address: "0x5335aa5e0923e45D60eD6FB712417EEC53535fB5",
     line: "The ECB reference exchange rate, through Frankfurter.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present"],
     notGuaranteed: "The rate itself. It is not checked against the chain.",
