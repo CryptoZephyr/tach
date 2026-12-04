@@ -7,6 +7,7 @@ import { Seller } from "./pages/Seller";
 import { Start } from "./pages/Start";
 import { Live } from "./pages/Live";
 import { Mark } from "./Mark";
+import { WalletChip } from "./WalletChip";
 import { Ex } from "./ui";
 import { wakeGateway } from "./chain";
 import { FACTORY, GATEWAY_WALLET, TOKEN } from "./config";
@@ -39,6 +40,7 @@ export function App() {
           <a href="#/sell" aria-current={cur("/sell")}>Sell</a>
           {seg[0] !== "start" && <a className="btn primary go nav-cta" href="#/start">Start here</a>}
         </nav>
+        <WalletChip />
       </header>
       <main>{page}</main>
     </div>

@@ -107,8 +107,10 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
         <p className="muted" style={{ margin: 0 }}>You pay {tusd(terms.price)} tUSD8 and sign once. No gas. If the answer misses {terms.promise} blocks (about {blocksToSeconds(terms.promise)} seconds), it comes back to you plus {terms.compBps / 100}%.</p></div>
 
       {!w.hasWallet && <div className="stack"><Note>Buying a call needs a browser wallet such as MetaMask, set to Aevum testnet. No wallet yet? You can still see how a call settles below.</Note><div className="row-actions"><button className="btn" onClick={() => document.getElementById("recent")?.scrollIntoView({ behavior: "smooth" })}>See a real settled call</button></div></div>}
-      {w.hasWallet && !w.account && <div className="row-actions"><button className="btn primary lg" onClick={w.connect}>Connect wallet</button></div>}
+      {w.hasWallet && !w.account && <div className="row-actions"><button className="btn primary lg" onClick={w.connect} disabled={w.connecting}>{w.connecting ? "Check your wallet..." : "Connect wallet"}</button></div>}
       {w.account && w.chainId !== aevum.id && <div className="stack"><Note problem>Your wallet is on another network. Tach runs on Aevum testnet.</Note><div className="row-actions"><button className="btn primary" onClick={w.switchNetwork}>Switch to Aevum testnet</button></div></div>}
+
+      {!onChain && w.error && <Note problem>{w.error}</Note>}
 
       {onChain && (
         <form className="f" onSubmit={(e) => { e.preventDefault(); if (!busy) void go(); }} style={{ maxWidth: 640 }}>

@@ -183,3 +183,11 @@ html,body{overflow-x:clip}
 @media(min-width:720px){.strip-in{padding:0 32px}}
 .strip-in>div:first-child{max-width:46ch}
 @media(max-width:640px){.nav-cta{display:none}}
+.wchip{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:6px 14px;border:1px solid var(--rule);background:var(--bg);font:inherit;font-size:.875rem;color:var(--ink);text-decoration:none;cursor:pointer}
+.wchip.on{cursor:default}
+.wchip.on i{width:8px;height:8px;border-radius:50%;background:#1a8a4a}
+.wchip .bal{padding-left:10px;border-left:1px solid var(--rule);color:var(--muted,#555)}
+.wchip.btnlike:hover,.wchip.off:hover{border-color:var(--ink)}
+.wchip.warn{border-color:var(--accent);color:var(--accent);font-weight:600}
+.wchip:disabled{opacity:.6;cursor:progress}
+@media(max-width:640px){header.top{gap:10px}.wchip{flex:1 1 100%;justify-content:center}}

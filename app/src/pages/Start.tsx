@@ -25,8 +25,8 @@ export function Start() {
   const funded = (bal ?? 0n) >= 1000n;
   const steps: S[] = [
     { title: "Get a wallet", done: w.hasWallet, body: w.hasWallet ? <p>Found a browser wallet.</p> : <p>You need a browser wallet such as MetaMask. Install one, then reload this page. Tach never sees your keys.</p> },
-    { title: "Connect it", done: !!w.account, body: w.account ? <p className="mono small">Connected: {w.account.slice(0, 6)}...{w.account.slice(-4)}</p> : (w.hasWallet ? <div className="row-actions"><button className="btn primary go" onClick={w.connect}>Connect wallet</button></div> : <p className="small">Waiting for step 1.</p>) },
-    { title: "Switch to Aevum testnet", done: onNet, body: onNet ? <p>You are on Aevum testnet.</p> : (w.account ? <div className="row-actions"><button className="btn primary go" onClick={w.switchNetwork}>Switch network</button></div> : <p className="small">Waiting for step 2.</p>) },
+    { title: "Connect it", done: !!w.account, body: w.account ? <p className="mono small">Connected: {w.account.slice(0, 6)}...{w.account.slice(-4)}</p> : (w.hasWallet ? <div className="row-actions"><button className="btn primary go" onClick={w.connect} disabled={w.connecting}>{w.connecting ? "Check your wallet..." : "Connect wallet"}</button></div> : <p className="small">Waiting for step 1.</p>) },
+    { title: "Switch to Aevum testnet", done: onNet, body: onNet ? <p>You are on Aevum testnet.</p> : (w.account ? <div className="row-actions"><button className="btn primary go" onClick={w.switchNetwork} disabled={w.switching}>{w.switching ? "Check your wallet..." : "Switch network"}</button></div> : <p className="small">Waiting for step 2.</p>) },
     { title: "Get some test tUSD8", done: funded, body: !w.account ? <p>Connect first and this will check your balance.</p> : bal === null ? <p>Checking your balance...</p> : funded ? <p>You hold {tusd(bal)} tUSD8. A call costs 0.001 to 0.005, so that is plenty.</p> : (
       <div className="stack">
         <p>Your wallet holds {tusd(bal)} tUSD8. A call costs 0.001 to 0.005 tUSD8 of test money, and it has no real value.</p>
@@ -42,6 +42,7 @@ export function Start() {
       <section className="page-head"><span className="eyebrow">Start here</span><h1>Your first call, in about three minutes.</h1>
         <p className="lede">Five steps. Each one turns green when it is done, so you always know what is left.</p></section>
       <section className="block" style={{ borderBottom: 0, paddingTop: 0 }}>
+        {w.error && <p className="problem-note" role="alert">{w.error}</p>}
         <ol className="walk">
           {steps.map((x, i) => (
             <li key={x.title} className={x.done ? "done" : i === (next === -1 ? 4 : next) ? "now" : ""}>
