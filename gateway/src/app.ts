@@ -58,6 +58,9 @@ export function createApp(deps: AppDeps) {
         return { status: 503, body: { error: "could not read listing terms from chain" } };
       }
       if (terms.paused) return { status: 409, body: { error: "listing is paused for new buys" } };
+      if (terms.gateway && deps.chain.relayer && terms.gateway.toLowerCase() !== deps.chain.relayer.address.toLowerCase()) {
+        return { status: 409, body: { error: "this listing no longer names the Tach gateway as its witness, so Tach will not sell it" } };
+      }
 
       const ticketId = `0x${randomBytes(32).toString("hex")}` as Hex;
       const quote = buildQuote({

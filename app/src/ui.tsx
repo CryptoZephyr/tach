@@ -122,3 +122,18 @@ export function CallRow({ t }: { t: TicketView }) {
     </article>
   );
 }
+
+export type Step = { label: string; done: boolean; hint: string; target: string };
+export function Checklist({ steps }: { steps: Step[] }) {
+  const next = steps.findIndex((x) => !x.done);
+  const go = (id: string) => (id === "top" ? window.scrollTo({ top: 0, behavior: "smooth" }) : document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
+  return (
+    <div className="checklist" aria-label="Setup progress">
+      <ol className="mini-steps">
+        {steps.map((x, i) => <li key={x.label} className={x.done ? "done" : i === next ? "next" : ""} aria-current={i === next ? "step" : undefined}>{x.done ? "Done: " : ""}{x.label}</li>)}
+      </ol>
+      {next >= 0 ? <div className="row-actions"><button className="btn primary" onClick={() => go(steps[next].target)}>Next: {steps[next].label}</button><span className="small muted">{steps[next].hint}</span></div>
+        : <p className="small muted">Everything is set up. Your agent's calls appear in the feed below.</p>}
+    </div>
+  );
+}

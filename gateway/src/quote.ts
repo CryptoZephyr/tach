@@ -55,6 +55,8 @@ export type ListingTerms = {
   ticketLifetime: bigint;
   compensationBps: bigint; // 10000 = compensation equal to the price
   paused: boolean;
+  /// The listing's witness key. If a seller rotates it away from this gateway, the gateway refuses to sell.
+  gateway?: Address;
 };
 
 export type ChainContext = {

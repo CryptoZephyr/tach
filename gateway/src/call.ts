@@ -64,6 +64,15 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
   }
   const v = sig.v !== undefined ? Number(sig.v) : 27 + (sig.yParity ?? 0);
 
+  // The witness key can be rotated by the seller. If it is no longer this gateway, nothing is bought.
+  try {
+    const witness = await deps.chain.publicClient.readContract({ address: row.listing_address, abi: LISTING_ABI, functionName: "gateway" });
+    if (witness.toLowerCase() !== deps.chain.account.address.toLowerCase()) {
+      await setStage(deps.store, ticketId, "failed", "listing witness is not this gateway");
+      return { status: 409, body: { error: "this listing no longer names the Tach gateway as its witness, nothing was charged" } };
+    }
+  } catch { /* a read failure falls through to the buy, which fails safely on chain if anything is wrong */ }
+
   // Buy: the token pulls the price into escrow. Nothing is forwarded until this lands.
   try {
     await sendAndWait(deps.chain, {

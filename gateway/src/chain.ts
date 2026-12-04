@@ -17,6 +17,7 @@ export const LISTING_ABI = parseAbi([
   "function compensationBps() view returns (uint16)",
   "function ticketLifetime() view returns (uint64)",
   "function paused() view returns (bool)",
+  "function gateway() view returns (address)",
   "function tickets(bytes32) view returns (address agent, uint96 price, uint96 compensation, uint64 expiresAt, uint8 state)",
   "function requestRootAt(bytes32) view returns (uint64)",
   "function deliveryRootAt(bytes32) view returns (uint64)",
@@ -36,6 +37,8 @@ export type ChainClients = {
   withLock: <T>(fn: () => Promise<T>) => Promise<T>;
   /// Native gas spent by relayed transactions (buys, anchors), accumulated by sendAndWait. Read by /health.
   gasSpent: { wei: bigint };
+  /// Next nonce to use, kept locally so several transactions can be in flight at once. null means "ask the chain".
+  nonce: { next: number | null };
 };
 
 export function makeChainClients(args: { rpcUrl: string; chainId: number; gatewayKey: Hex }): ChainClients {
@@ -64,6 +67,7 @@ export function makeChainClients(args: { rpcUrl: string; chainId: number; gatewa
     account,
     withLock,
     gasSpent: { wei: 0n },
+    nonce: { next: null },
   };
 }
 
@@ -71,16 +75,26 @@ export function makeChainClients(args: { rpcUrl: string; chainId: number; gatewa
 export type ContractCall = { address: Address; abi: readonly unknown[]; functionName: string; args: readonly unknown[] };
 
 export async function sendAndWait(c: ChainClients, request: ContractCall) {
-  return c.withLock(async () => {
-    // viem's writeContract generics do not accept a dynamic ABI, so the call is widened here only.
-    const params = { ...request, account: c.account, chain: c.walletClient.chain } as never;
-    const hash = await c.walletClient.writeContract(params);
-    // Bounded wait so one unmined transaction cannot hold the stamper's flush forever.
-    const receipt = await c.publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
-    if (receipt.status !== "success") throw new Error(`transaction reverted: ${hash}`);
-    c.gasSpent.wei += receipt.gasUsed * receipt.effectiveGasPrice;
-    return { hash, receipt };
+  // Only the send is serialized, so nonces never collide. The wait for the receipt happens outside the lock, which lets
+  // several calls share a block instead of queueing behind each other's confirmations.
+  const hash = await c.withLock(async () => {
+    try {
+      if (c.nonce.next === null) c.nonce.next = await c.publicClient.getTransactionCount({ address: c.account.address, blockTag: "pending" });
+      // viem's writeContract generics do not accept a dynamic ABI, so the call is widened here only.
+      const params = { ...request, account: c.account, chain: c.walletClient.chain, nonce: c.nonce.next } as never;
+      const h = await c.walletClient.writeContract(params);
+      c.nonce.next += 1;
+      return h;
+    } catch (e) {
+      c.nonce.next = null; // re-read from the chain on the next send
+      throw e;
+    }
   });
+  // Bounded wait so one unmined transaction cannot hold the stamper's flush forever.
+  const receipt = await c.publicClient.waitForTransactionReceipt({ hash, timeout: 120_000, pollingInterval: 400 });
+  if (receipt.status !== "success") throw new Error(`transaction reverted: ${hash}`);
+  c.gasSpent.wei += receipt.gasUsed * receipt.effectiveGasPrice;
+  return { hash, receipt };
 }
 
 export type { Address };

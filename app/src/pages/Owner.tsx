@@ -4,7 +4,7 @@ import { useWallet } from "../wallet";
 import { LISTINGS, TOKEN } from "../config";
 import { erc20Abi, findVaults, loadTickets, pub, sessionAgents, tusd, vaultAbi, type TicketView } from "../chain";
 import { VAULT_BYTECODE } from "../vaultBytecode";
-import { Ex, Note, Status, CallRow, useHead } from "../ui";
+import { Checklist, Ex, Note, Status, CallRow, useHead, type Step } from "../ui";
 import { ConnectGate } from "./Gate";
 
 type Sess = { agent: Address; active: boolean; perCall: bigint; daily: bigint; expiresAt: number; remaining: bigint; allowed: string[] };
@@ -192,29 +192,14 @@ function SessionForm({ busy, onSubmit }: { busy: string | null; onSubmit: (f: { 
     <form className="f" onSubmit={(e) => e.preventDefault()}>
       <h3>Give an agent an allowance</h3>
       <label className="fld">Agent wallet address<input type="text" placeholder="0x..." value={agent} onChange={(e) => setAgent(e.target.value.trim())} /></label>
-      <label className="fld">Per call cap, tUSD8<input type="text" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></label>
-      <label className="fld">Daily cap, tUSD8<input type="text" inputMode="decimal" value={day} onChange={(e) => setDay(e.target.value)} /></label>
-      <label className="fld">Expires in, hours<input type="text" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="label">Allowed listings</legend>
+      <label className="fld">Most per call, tUSD8<span className="small muted">The biggest single payment this agent may make.</span><input type="text" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></label>
+      <label className="fld">Most per day, tUSD8<span className="small muted">Its total for any one day. A stolen key can never take more.</span><input type="text" inputMode="decimal" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+      <label className="fld">Allowance lasts, hours<span className="small muted">After this it stops working until you renew it.</span><input type="text" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="label">Which calls it may buy</legend>
         {LISTINGS.map((l) => <label className="check" key={l.id}><input type="checkbox" checked={sel.includes(l.id)} onChange={(e) => setSel(e.target.checked ? [...sel, l.id] : sel.filter((x) => x !== l.id))} />{l.name}</label>)}
       </fieldset>
       <div className="row-actions"><button className="btn primary" disabled={!ok || !!busy} onClick={() => onSubmit({ agent: agent as Address, perCall: parseUnits(per, 6), daily: parseUnits(day, 6), hours: Number(hours), listings: sel })}>{busy === "sess" ? "Saving..." : "Save session"}</button></div>
       <Note>Saving sends one transaction for the session and one for each listing whose permission changes.</Note>
     </form>
-  );
-}
-
-type Step = { label: string; done: boolean; hint: string; target: string };
-function Checklist({ steps }: { steps: Step[] }) {
-  const next = steps.findIndex((x) => !x.done);
-  const go = (id: string) => (id === "top" ? window.scrollTo({ top: 0, behavior: "smooth" }) : document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
-  return (
-    <div className="checklist" aria-label="Setup progress">
-      <ol className="mini-steps">
-        {steps.map((x, i) => <li key={x.label} className={x.done ? "done" : i === next ? "next" : ""} aria-current={i === next ? "step" : undefined}>{x.done ? "Done: " : ""}{x.label}</li>)}
-      </ol>
-      {next >= 0 ? <div className="row-actions"><button className="btn primary" onClick={() => go(steps[next].target)}>Next: {steps[next].label}</button><span className="small muted">{steps[next].hint}</span></div>
-        : <p className="small muted">Everything is set up. Your agent's calls appear in the feed below.</p>}
-    </div>
   );
 }

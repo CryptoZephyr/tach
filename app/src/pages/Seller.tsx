@@ -3,7 +3,7 @@ import { isAddress, parseUnits, type Address } from "viem";
 import { useWallet } from "../wallet";
 import { FACTORY, GATEWAY_WALLET, TOKEN, type ListingMeta } from "../config";
 import { erc20Abi, factoryAbi, gatewayListings, guaranteeAbi, loadTickets, pub, readTerms, tusd, blocksToSeconds, type Terms, type TicketView } from "../chain";
-import { BondBar, Ex, Note, Record, Status, TicketRow, useAsync } from "../ui";
+import { BondBar, CallRow, Checklist, Ex, Note, Record, Status, useAsync, type Step } from "../ui";
 import { Ruler } from "../Ruler";
 import { ConnectGate } from "./Gate";
 
@@ -31,15 +31,23 @@ export function Seller() {
   const call = (address: Address, fn: "addBond" | "withdrawBond" | "setPaused", args: any[]) =>
     w.send(() => w.client!.writeContract({ address, abi: guaranteeAbi, functionName: fn, args, account: w.account!, chain: w.client!.chain } as any));
 
+  const list = mine.data ?? [];
+  const steps: Step[] = [
+    { label: "Connect your wallet", done: !!w.account, hint: "Use the button below.", target: "top" },
+    { label: "Create a listing", done: list.length > 0, hint: "Pick a price and a deadline.", target: "create" },
+    { label: "Lock a bond", done: list.some((m) => m.terms.bond > 0n), hint: "The bond pays buyers when you miss a deadline.", target: "listings" },
+    { label: "Get served by Tach", done: list.some((m) => served.data?.has(m.address.toLowerCase())), hint: "Tach's gateway has to list your service before buyers can reach it.", target: "listings" },
+    { label: "Make your first sale", done: list.some((m) => m.terms.delivered + m.terms.refunded > 0), hint: "Share the link to your listing.", target: "listings" },
+  ];
   return (
     <>
       <section className="hero" style={{ gridTemplateColumns: "1fr" }}>
-        <div><span className="eyebrow">For sellers</span><h1>Sell a call with a promise you can keep.</h1>
-          <p className="lede" style={{ marginTop: 12 }}>Set a price and a time limit in blocks, lock a bond, and get paid when you deliver inside the limit. If you miss it, the buyer is refunded and compensated from your bond. Buyers trust the bond, not your reviews.</p>
-          <ol className="mini-steps"><li>Connect your wallet</li><li>Create a listing</li><li>Lock a bond</li><li>Start selling</li></ol></div>
+        <div><span className="eyebrow">Sell a call</span><h1>Sell to AI agents with a money-back promise.</h1>
+          <p className="lede" style={{ marginTop: 12 }}>You set a price and a deadline. Lock a bond that pays buyers if you are late. When you answer in time, the payment is released to you. Buyers choose you because a miss costs them nothing.</p>
+          <Checklist steps={steps} /></div>
       </section>
       <ConnectGate w={w}>
-        <section className="block"><span className="label">1. Your listings</span>
+        <section className="block" id="listings"><span className="label">1. Your listings</span>
           {mine.loading && <p className="warm">Reading your listings from the chain.</p>}
           {mine.data && mine.data.length === 0 && <Note>This wallet has no listings yet. Create one below.</Note>}
           <div className="stack">
@@ -54,12 +62,12 @@ export function Seller() {
                   onAdd={(v) => act("add" + m.address, async () => { await approveIfNeeded(m.address, v); await call(m.address, "addBond", [v]); })}
                   onWithdraw={(v) => act("wd" + m.address, async () => { await call(m.address, "withdrawBond", [v]); })} />
                 <div className="row-actions"><button className="btn" disabled={!!busy} onClick={() => act("pause" + m.address, async () => { await call(m.address, "setPaused", [!m.terms.paused]); })}>{m.terms.paused ? "Resume sales" : "Pause new sales"}</button></div>
-                {m.tickets.length > 0 && <div className="stack">{m.tickets.map((t) => <TicketRow key={t.id} t={t} />)}</div>}
+                {m.tickets.length > 0 && <div className="stack">{m.tickets.map((t) => <CallRow key={t.id} t={t} />)}</div>}
               </div>
             ))}
           </div>
         </section>
-        <section className="block" style={{ borderBottom: 0 }}><span className="label">2. Create a listing</span>
+        <section className="block" id="create" style={{ borderBottom: 0 }}><span className="label">2. Create a listing</span>
           <CreateForm busy={busy} onCreate={(p) => act("create", async () => {
             await w.send(() => w.client!.writeContract({ address: FACTORY, abi: factoryAbi, functionName: "createListing", args: [p], account: w.account!, chain: w.client!.chain }));
           })} />
@@ -95,13 +103,15 @@ function CreateForm({ busy, onCreate }: { busy: string | null; onCreate: (p: any
   return (
     <div className="grid two">
       <form className="f" onSubmit={(e) => e.preventDefault()}>
-        <label className="fld">Gateway address<input type="text" value={gateway} onChange={(e) => setGateway(e.target.value.trim())} /></label>
-        <label className="fld">Price, tUSD8<input type="text" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
-        <label className="fld">Promise, blocks<input type="text" inputMode="numeric" value={promise} onChange={(e) => setPromise(e.target.value)} /></label>
+                <label className="fld">Price per call, tUSD8<input type="text" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <label className="fld">Deadline, in blocks<span className="small muted">About one block per second. 10 blocks is about 10 seconds.</span><input type="text" inputMode="numeric" value={promise} onChange={(e) => setPromise(e.target.value)} /></label>
+        <details className="more"><summary>Advanced terms</summary><div className="stack" style={{ paddingTop: 8 }}>
+        <label className="fld">Witness (gateway) address<span className="small muted">The key that stamps requests and deliveries. Leave the Tach default unless you run your own.</span><input type="text" value={gateway} onChange={(e) => setGateway(e.target.value.trim())} /></label>
         <label className="fld">Ticket lifetime, blocks<input type="text" inputMode="numeric" value={life} onChange={(e) => setLife(e.target.value)} /></label>
         <label className="fld">Collect window, blocks<input type="text" inputMode="numeric" value={win} onChange={(e) => setWin(e.target.value)} /></label>
-        <label className="fld">Compensation, percent of price<input type="text" inputMode="decimal" value={comp} onChange={(e) => setComp(e.target.value)} /></label>
-        <label className="fld">Seller fee on collect, percent (max 10)<input type="text" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} /></label>
+        <label className="fld">Extra paid to a buyer on a miss, percent of price<input type="text" inputMode="decimal" value={comp} onChange={(e) => setComp(e.target.value)} /></label>
+        <label className="fld">Fee Tach takes when you are paid, percent (max 10)<input type="text" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} /></label>
+        </div></details>
         <div className="row-actions"><button className="btn primary" disabled={!ok || !!busy} onClick={() => onCreate({ gateway: gateway as Address, promiseBlocks: BigInt(Math.floor(n(promise))), ticketLifetime: BigInt(Math.floor(n(life))), collectWindow: BigInt(Math.floor(n(win))), price: parseUnits(price, 6), compensationBps: Math.round(n(comp) * 100), feeBps: Math.round(n(fee) * 100) })}>{busy === "create" ? "Creating..." : "Create listing"}</button></div>
         <Note>The gateway address is the key that stamps requests and deliveries. The default is the Tach demo gateway. Tach's hosted gateway only forwards calls for listings its operator has registered, so a new listing works on chain but is not served by the demo gateway until it is added. Run your own gateway or ask the operator.</Note>
       </form>

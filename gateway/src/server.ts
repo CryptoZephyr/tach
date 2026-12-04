@@ -40,14 +40,15 @@ if (config.stamperEnabled && process.env.SETTLE !== "off") {
 
 async function readTerms(listing: Address): Promise<ListingTerms> {
   const c = chain.publicClient;
-  const [price, promiseBlocks, ticketLifetime, compensationBps, paused] = await Promise.all([
+  const [price, promiseBlocks, ticketLifetime, compensationBps, paused, gateway] = await Promise.all([
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "price" }),
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "promiseBlocks" }),
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "ticketLifetime" }),
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "compensationBps" }),
     c.readContract({ address: listing, abi: LISTING_ABI, functionName: "paused" }),
+    c.readContract({ address: listing, abi: LISTING_ABI, functionName: "gateway" }),
   ]);
-  return { price, promiseBlocks, ticketLifetime, compensationBps: BigInt(compensationBps), paused };
+  return { price, promiseBlocks, ticketLifetime, compensationBps: BigInt(compensationBps), paused, gateway };
 }
 
 const app = createApp({

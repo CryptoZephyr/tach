@@ -95,6 +95,9 @@ test("quote rejects unknown listing, bad agent, bad input, paused listing and RP
   assert.equal((await app().quote({ listing: "atlas", agent: "0x12", input: { txHash: TX } })).status, 400);
   const bad = await app().quote({ listing: "atlas", agent: AGENT, input: { txHash: "nope" } });
   assert.equal(bad.status, 400);
+  const other = "0x1111111111111111111111111111111111111111" as Address;
+  const rotated = await createApp({ store: new Store(":memory:"), registry: REGISTRY, chain: { ...CHAIN, relayer: { address: AGENT, gasSpent: { wei: 0n } } }, now: () => 1_000, readTerms: async () => ({ ...TERMS, gateway: other }) }).quote({ listing: "atlas", agent: AGENT, input: { txHash: TX } });
+  assert.equal(rotated.status, 409);
   assert.equal((await app({ terms: { ...TERMS, paused: true } }).quote({ listing: "atlas", agent: AGENT, input: { txHash: TX } })).status, 409);
   assert.equal((await app({ fail: true }).quote({ listing: "atlas", agent: AGENT, input: { txHash: TX } })).status, 503);
 });
