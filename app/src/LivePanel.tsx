@@ -21,11 +21,12 @@ export function LivePanel({ id = "live-panel" }: { id?: string }) {
         <span className="live-tag"><i className="pulse" /> Live on Aevum testnet</span>
         <span className="mono live-block">block {head ? head.toLocaleString("en-US") : "..."}</span>
       </div>
+      <p className="live-intro">Everything Tach has done so far:</p>
       <div className="stats">
-        {cell(s?.calls, "Calls guaranteed", "Settled on the chain")}
-        {cell(s?.onTime, "Delivered on time", "Seller was paid")}
-        {cell(s?.refunded, "Refunded automatically", "Money went back to buyers")}
-        {cell(s ? tusd(s.bonds) : undefined, "tUSD8 backing the sellers", "Locked in bonds")}
+        {cell(s?.calls, "Calls guaranteed", "Each one escrowed and timed")}
+        {cell(s?.onTime, "Delivered on time", "Seller paid, no dispute")}
+        {cell(s?.refunded, "Refunded automatically", "Buyers repaid, no claim filed")}
+        {cell(s ? tusd(s.bonds) : undefined, "tUSD8 backing the sellers", "Deposits that pay the refunds")}
       </div>
       {stats.error && <p className="live-err">Could not read the chain just now. <button className="linklike" onClick={stats.retry}>Try again</button></p>}
       <p className="live-foot">Counts cover Atlas, Lumen and FX. Every figure is read from the contracts, not typed in.</p>

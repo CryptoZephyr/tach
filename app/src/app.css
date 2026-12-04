@@ -191,3 +191,26 @@ html,body{overflow-x:clip}
 .wchip.warn{border-color:var(--accent);color:var(--accent);font-weight:600}
 .wchip:disabled{opacity:.6;cursor:progress}
 @media(max-width:640px){header.top{gap:10px}.wchip{flex:1 1 100%;justify-content:center}}
+.lanes-setup{font-size:1.125rem;color:#D6D9DC;max-width:62ch;margin:0 0 28px}.lanes-setup b{color:#fff;font-weight:600}
+.lane-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.lane{border:1px solid #2C3237;padding:24px;display:grid;gap:14px;align-content:start;background:#14181B}
+.lane h3{margin:0;font-size:1.375rem}.lane p{margin:0}
+.lane-tag{font:500 .75rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#9AA0A6}
+.track{position:relative;height:14px;background:#262C30;margin:10px 0 26px}
+.track .fill{position:absolute;inset:0 auto 0 0;width:var(--w);background:#3FBF7F;transform-origin:left;animation:grow 1.6s cubic-bezier(.2,.7,.2,1) .3s both}
+.lane.bad .track .fill{background:var(--needle-light,#E5532B)}
+.track .mark{position:absolute;left:var(--dl);top:-8px;bottom:-8px;width:2px;background:#fff}
+.mk-d{position:absolute;left:var(--dl);top:22px;transform:translateX(-50%);font:500 .75rem var(--mono);color:#fff;white-space:nowrap}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.lane-money{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 12px;align-items:baseline;border-top:1px solid #2C3237;padding-top:14px;font-size:.875rem;color:#9AA0A6}
+.lane-money b{color:#fff;font:600 1.125rem var(--mono)}
+.lane-src{font:.75rem var(--mono);color:#8A9096}.lane-src a{color:#C9CDD0}
+@media(max-width:760px){.lane-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.track .fill{animation:none}}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.who article{border:1px solid var(--line);padding:28px;display:grid;gap:12px;align-content:start}
+.who h3{margin:0;font-size:1.5rem}.who p{margin:0}.who ul{margin:0;padding-left:1.1em}.who li{margin:4px 0}
+.who .tagline{font:500 .75rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.def{font-size:1.25rem;line-height:1.5;max-width:44ch;color:var(--fg)}
+@media(max-width:760px){.who{grid-template-columns:1fr}}
+.live-intro{margin:0 0 12px;color:#D6D9DC;font-size:.9375rem}
