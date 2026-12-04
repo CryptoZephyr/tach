@@ -130,9 +130,10 @@ Across the six cases the buyer ended up 0.003 tUSD8 ahead: four compensations of
 ## Proof
 
 - **Six failure cases:** all pass, live on the testnet.
-- **200-call soak, first run:** 4 calls at a time. 163 answered on time (81.5%), 37 ended refunded, 0 stuck. The late calls came from the gateway's own throughput: request and delivery anchors queued behind each other. Every late call was still refunded automatically.
-- **60-call soak, after the fix:** each listing and kind of batch now anchors on its own. 58 of 60 on time (96.7%), 2 refunded, 0 stuck. The 200-call run was not repeated on the new code, so treat 96.7% as a measured improvement and not a capacity guarantee.
-- **Tests:** 50 contract tests pass (2 skipped), 22 gateway tests pass.
+- **200-call soak, last run on the timelocked contracts:** 4 calls at a time against a 10 block promise. 170 on time (85%), 170 paid, 30 refunded, 0 stuck, 0 errors. Every on-time call was paid and every late call was refunded.
+- **What the soaks found:** the first run on the new contracts refunded 95 tickets that were delivered on time, because the settler handled tickets one at a time. The second refunded the first 35 after a start, because a new scan blocked it. Both are fixed, and all three runs are in [docs/PROOF.md](docs/PROOF.md). An earlier soak on the previous contracts found a stamping throughput limit that is also fixed.
+- **Live on production:** three calls through the hosted gateway were answered on time, a fresh seller registered itself and was served, and the newest stamp verifies with both signatures, the post-quantum one on chain.
+- **Tests:** 56 contract tests pass (2 skipped), 35 gateway tests pass.
 
 Read the details, including what went wrong first, in [docs/PROOF.md](docs/PROOF.md).
 
@@ -200,10 +201,11 @@ Keys come only from environment variables. Nothing writes a key to a file.
 ## Honest limits
 
 - This is a testnet build with test tokens.
-- The gateway is a trusted witness. It stamps what it checked, and its stamps are public. A seller who rotates the witness key can leave tickets open for up to one ticket lifetime. The threat model suggests a timelock on `setGateway`.
+- The gateway is a trusted witness. It stamps what it checked, and its stamps are public. A seller who rotates the witness key must wait a delay of ticket lifetime plus promise plus collect window, and new buys stop while the change is queued. A seller who runs their own gateway still stamps their own tickets, so the listing page shows the witness address.
 - Answer quality is not guaranteed, only timing and the fields a listing promised. A false answer that has every promised field and arrives on time still passes.
-- At 4 calls at a time the first soak missed the 10 block promise on 18.5% of calls to an honest seller. The fix improved that on a 60-call run, and the 200-call run has not been repeated.
-- A crash between the purchase and the stamp can leave a bought ticket the gateway never records. Anyone can still refund it, and the settler does not scan the chain for such tickets yet.
+- At 4 calls at a time against a 10 block promise, 170 of 200 calls were on time (85%) on the last soak. Every on-time call was paid and every late call was refunded, with nothing left open. The misses are latency on a lab setup that shares one wallet and one public RPC node. Two earlier runs found settler faults that are fixed and written up in [docs/PROOF.md](docs/PROOF.md).
+- A crash between the purchase and the stamp can leave a bought ticket the gateway never records. The settler reads purchase events from about 20,000 blocks back and refunds such tickets once their window closes. A ticket older than that is still refundable by anyone by hand.
+- A seller who registers through the gateway gets the generic check only: the answer arrives in time and carries every field the seller named. The check against the chain is built in for Atlas only.
 - The sample sellers run on a free plan and sleep when idle. The first call after a long quiet period can take up to a minute to start.
 
 See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for who is trusted for what and the items still open.
