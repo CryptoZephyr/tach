@@ -51,7 +51,7 @@ export class Settler {
   readonly counts = { collected: 0, refunded: 0, failed: 0, orphansFound: 0 };
 
   constructor(
-    private readonly deps: { store: Store; chain: ChainClients; listings?: () => Address[]; scanLookbackBlocks?: number; pollMs?: number; gasBudgetWei?: bigint; log?: (m: string) => void },
+    private readonly deps: { store: Store; chain: ChainClients; listings?: () => Address[]; scanLookbackBlocks?: number; concurrency?: number; pollMs?: number; gasBudgetWei?: bigint; log?: (m: string) => void },
   ) {}
 
   start() {
@@ -89,49 +89,65 @@ export class Settler {
         for (const row of (r.body as { tickets: Row[] }).tickets) if (!seen.has(row.ticketId)) seen.set(row.ticketId, { row, stage });
       }
       await this.scanOrphans(BigInt(head), seen);
-      for (const { row, stage } of seen.values()) {
-        if (this.done.has(row.ticketId) || this.inFlight.has(row.ticketId)) continue;
-        const over = this.deps.gasBudgetWei !== undefined && this.deps.chain.gasSpent.wei >= this.deps.gasBudgetWei;
-        if (over) {
-          this.log("settle gas budget reached, no more collects or refunds until it is raised");
-          return;
-        }
-        const t = await publicClient.readContract({ address: row.listingAddress, abi: LISTING_ABI, functionName: "tickets", args: [row.ticketId] });
-        const state = Number(t[4]);
-        if (state !== 1) {
-          this.done.add(row.ticketId);
-          continue;
-        }
-        const settlesAt = Number(await publicClient.readContract({ address: row.listingAddress, abi: LISTING_ABI, functionName: "settlesAt", args: [row.ticketId] }));
-        const action = decide({ state, stage, head, settlesAt });
-        if (action === "skip") continue;
-        this.inFlight.add(row.ticketId);
-        try {
-          if (action === "collect") {
-            if (!row.requestProof || !row.deliveryProof) continue;
-            const { hash } = await sendAndWait(this.deps.chain, {
-              address: row.listingAddress,
-              abi: COLLECT_ABI,
-              functionName: "collect",
-              args: [row.ticketId, { requestHash: row.requestHash, responseHash: row.responseHash, requestRoot: row.requestRoot, requestProof: row.requestProof, deliveryRoot: row.deliveryRoot, deliveryProof: row.deliveryProof }],
-            });
-            this.counts.collected++;
-            this.log(`collected ${row.listing} ${row.ticketId} tx ${hash}`);
-          } else {
-            const { hash } = await sendAndWait(this.deps.chain, { address: row.listingAddress, abi: LISTING_ABI, functionName: "refund", args: [row.ticketId] });
-            this.counts.refunded++;
-            this.log(`refunded ${row.listing} ${row.ticketId} tx ${hash} (price plus compensation to the buyer)`);
+      // Settle several tickets at once. Sends are serialized by the wallet lock, but the reads and the receipt waits
+      // overlap, so a burst of deliveries is collected inside its window instead of queueing behind one another.
+      // Tickets closest to their deadline go first.
+      const queue = [...seen.values()].filter(({ row }) => !this.done.has(row.ticketId) && !this.inFlight.has(row.ticketId));
+      let budgetHit = false;
+      const worker = async () => {
+        for (;;) {
+          const item = queue.shift();
+          if (!item || budgetHit) return;
+          const over = this.deps.gasBudgetWei !== undefined && this.deps.chain.gasSpent.wei >= this.deps.gasBudgetWei;
+          if (over) {
+            if (!budgetHit) this.log("settle gas budget reached, no more collects or refunds until it is raised");
+            budgetHit = true;
+            return;
           }
-          this.done.add(row.ticketId);
-        } catch (e) {
-          this.counts.failed++;
-          this.log(`${action} failed ${row.listing} ${row.ticketId}: ${(e as Error).message.split("\n")[0]}`);
-        } finally {
-          this.inFlight.delete(row.ticketId);
+          await this.settleOne(item.row, item.stage, head);
         }
-      }
+      };
+      await Promise.all(Array.from({ length: this.deps.concurrency ?? 6 }, worker));
     } finally {
       this.running = false;
+    }
+  }
+
+  private async settleOne(row: Row, stage: string, head: number): Promise<void> {
+    const { publicClient } = this.deps.chain;
+    if (this.done.has(row.ticketId) || this.inFlight.has(row.ticketId)) return;
+    this.inFlight.add(row.ticketId);
+    try {
+      const t = await publicClient.readContract({ address: row.listingAddress, abi: LISTING_ABI, functionName: "tickets", args: [row.ticketId] });
+      const state = Number(t[4]);
+      if (state !== 1) {
+        this.done.add(row.ticketId);
+        return;
+      }
+      const settlesAt = Number(await publicClient.readContract({ address: row.listingAddress, abi: LISTING_ABI, functionName: "settlesAt", args: [row.ticketId] }));
+      const action = decide({ state, stage, head, settlesAt });
+      if (action === "skip") return;
+      if (action === "collect") {
+        if (!row.requestProof || !row.deliveryProof) return;
+        const { hash } = await sendAndWait(this.deps.chain, {
+          address: row.listingAddress,
+          abi: COLLECT_ABI,
+          functionName: "collect",
+          args: [row.ticketId, { requestHash: row.requestHash, responseHash: row.responseHash, requestRoot: row.requestRoot, requestProof: row.requestProof, deliveryRoot: row.deliveryRoot, deliveryProof: row.deliveryProof }],
+        });
+        this.counts.collected++;
+        this.log(`collected ${row.listing} ${row.ticketId} tx ${hash}`);
+      } else {
+        const { hash } = await sendAndWait(this.deps.chain, { address: row.listingAddress, abi: LISTING_ABI, functionName: "refund", args: [row.ticketId] });
+        this.counts.refunded++;
+        this.log(`refunded ${row.listing} ${row.ticketId} tx ${hash} (price plus compensation to the buyer)`);
+      }
+      this.done.add(row.ticketId);
+    } catch (e) {
+      this.counts.failed++;
+      this.log(`settle failed ${row.listing} ${row.ticketId}: ${(e as Error).message.split("\n")[0]}`);
+    } finally {
+      this.inFlight.delete(row.ticketId);
     }
   }
 
