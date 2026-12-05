@@ -9,10 +9,11 @@ export function Start() {
   const w = useWallet();
   const [bal, setBal] = useState<bigint | null>(null);
   useEffect(() => { if (w.account) tokenBalance(w.account).then(setBal).catch(() => setBal(null)); }, [w.account]);
-  const [fx, setFx] = useState<{ enabled: boolean; amount?: bigint; claimsLeft?: number } | null>(null);
+  const [fx, setFx] = useState<{ enabled: boolean; unreachable?: boolean; amount?: bigint; claimsLeft?: number } | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [fxMsg, setFxMsg] = useState<string | null>(null);
-  useEffect(() => { faucetInfo().then(setFx); }, []);
+  const loadFaucet = () => { setFx(null); faucetInfo().then(setFx); };
+  useEffect(loadFaucet, []);
   const claim = async () => {
     if (!w.account) return;
     setClaiming(true); setFxMsg(null);
@@ -30,7 +31,9 @@ export function Start() {
     { title: "Get some test tUSD8", done: funded, body: !w.account ? <p>Connect first and this will check your balance.</p> : bal === null ? <p>Checking your balance...</p> : funded ? <p>You hold {tusd(bal)} tUSD8. A call costs 0.001 to 0.005, so that is plenty.</p> : (
       <div className="stack">
         <p>Your wallet holds {tusd(bal)} tUSD8. A call costs 0.001 to 0.005 tUSD8 of test money, and it has no real value.</p>
-        {fx?.enabled ? <div className="row-actions"><button className="btn primary go" disabled={claiming} onClick={claim}>{claiming ? "Sending..." : `Get ${tusd(fx.amount ?? 0n)} free tUSD8`}</button></div>
+        {fx === null ? <p className="small muted">Waking faucet... the test service sleeps when idle and can take up to a minute.</p>
+          : fx.unreachable ? <div className="stack"><p>The faucet did not answer. It may still be waking up.</p><div className="row-actions"><button className="btn" onClick={loadFaucet}>Try again</button></div></div>
+          : fx.enabled ? <div className="row-actions"><button className="btn primary go" disabled={claiming} onClick={claim}>{claiming ? "Sending..." : `Get ${tusd(fx.amount ?? 0n)} free tUSD8`}</button></div>
           : <p>The free tUSD8 button is not available right now. Ask the team that gave you access to the testnet.</p>}
         {fxMsg && <p className="small">{fxMsg}</p>}
       </div>) },

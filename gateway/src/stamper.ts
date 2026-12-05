@@ -99,9 +99,7 @@ export class Stamper {
     }
     this.lastAnchored.set(key, block);
 
-    const { db } = this.deps.store;
-    await db.exec("BEGIN");
-    try {
+    await this.deps.store.db.transaction(async (db) => {
       await db.prepare(
         "INSERT INTO batches (listing_address, kind, root, leaves_json, anchor_tx, anchored_block, signatures_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
       ).run(listing, kind, tree.root, JSON.stringify(rows.map((r) => r.leaf)), anchorTx, block, signatures ? JSON.stringify(signatures) : null, Date.now());
@@ -117,11 +115,7 @@ export class Stamper {
         }
         await db.prepare("DELETE FROM pending_leaves WHERE kind = ? AND ticket_id = ?").run(kind, r.ticketId);
       }
-      await db.exec("COMMIT");
-    } catch (e) {
-      await db.exec("ROLLBACK");
-      throw e;
-    }
+    });
   }
 
   /// Resolves once the ticket's leaf has been anchored, or null on timeout.

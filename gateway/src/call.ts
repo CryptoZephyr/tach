@@ -82,7 +82,7 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
       args: [ticketId, row.agent, 0n, MAX_UINT256, v, sig.r, sig.s],
     });
   } catch (e) {
-    setStage(deps.store, ticketId, "failed", `buy failed: ${(e as Error).message}`);
+    await setStage(deps.store, ticketId, "failed", `buy failed: ${(e as Error).message}`);
     return { status: 502, body: { error: "buy failed on chain, nothing was charged" } };
   }
   const onChain = await deps.chain.publicClient.readContract({
@@ -92,13 +92,13 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
     args: [ticketId],
   });
   const expiresAt = Number(onChain[3]); // tickets(): agent, price, compensation, expiresAt, state
-  deps.store.db
+  await deps.store.db
     .prepare("UPDATE tickets SET stage = 'bought', expires_block = ? WHERE ticket_id = ?")
     .run(expiresAt, ticketId);
 
   // Stamp the request. Forward to the seller while the stamp is in flight, so the stamp does not eat the promise.
   const reqLeaf = requestLeaf(ticketId, row.request_hash);
-  deps.stamper.enqueue(row.listing_address, "request", ticketId, reqLeaf);
+  await deps.stamper.enqueue(row.listing_address, "request", ticketId, reqLeaf);
   const input = JSON.parse(row.input_json) as Record<string, string>;
   const seller = deps.seller ?? (spec.registered ? callSellerSafe : callSeller);
   // The buyer's promise starts when the request leaves the gateway, not when its stamp lands.
@@ -108,23 +108,23 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
     seller(spec.sellerUrl, { ticketId, input }, spec.sellerTimeoutMs),
   ]);
   if (!reqProof) {
-    setStage(deps.store, ticketId, "bought", "request was not stamped, refund is due after settlement");
+    await setStage(deps.store, ticketId, "bought", "request was not stamped, refund is due after settlement");
     return { status: 502, body: { error: "request could not be stamped, refund is due after settlement" } };
   }
 
   if (answer.kind !== "ok" || answer.status >= 300) {
     const why = answer.kind === "ok" ? `seller status ${answer.status}` : answer.kind;
-    setStage(deps.store, ticketId, "request_stamped", `seller did not deliver (${why}), refund is due after settlement`);
+    await setStage(deps.store, ticketId, "request_stamped", `seller did not deliver (${why}), refund is due after settlement`);
     return { status: 502, body: { error: "seller did not deliver, refund is due after settlement", reason: why } };
   }
 
   const checks = await runChecks({ spec, input, response: answer.body, publicClient: deps.chain.publicClient });
   const resHash = responseHash(answer.body);
-  deps.store.db
+  await deps.store.db
     .prepare("UPDATE tickets SET response_json = ?, response_hash = ? WHERE ticket_id = ?")
     .run(JSON.stringify(answer.body), resHash, ticketId);
   if (!checks.ok) {
-    setStage(deps.store, ticketId, "request_stamped", `checks failed: ${checks.reasons.join("; ")}`);
+    await setStage(deps.store, ticketId, "request_stamped", `checks failed: ${checks.reasons.join("; ")}`);
     return { status: 502, body: { error: "answer failed checks, no delivery stamped", reasons: checks.reasons } };
   }
 
@@ -132,11 +132,11 @@ export async function handleCall(deps: CallDeps, payload: unknown): Promise<Repl
   const head = Number(await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 }));
   const late = head + 1 - forwardBlock > row.promise_blocks || head + 1 - reqProof.block > row.promise_blocks;
   if (late) {
-    setStage(deps.store, ticketId, "request_stamped", `answer arrived after the promise (forwarded at ${forwardBlock}, head ${head}), refund is due`);
+    await setStage(deps.store, ticketId, "request_stamped", `answer arrived after the promise (forwarded at ${forwardBlock}, head ${head}), refund is due`);
     return { status: 504, body: { error: "answer arrived after the promise, no delivery stamped", forwardBlock, head } };
   }
 
-  deps.stamper.enqueue(row.listing_address, "delivery", ticketId, deliveryLeaf(ticketId, row.request_hash, resHash));
+  await deps.stamper.enqueue(row.listing_address, "delivery", ticketId, deliveryLeaf(ticketId, row.request_hash, resHash));
   const delProof = await deps.stamper.waitFor(ticketId, "delivery", deps.deliveryWaitMs ?? 15_000);
   if (!delProof) return { status: 504, body: { error: "delivery stamp not confirmed yet, poll GET /proof" } };
 

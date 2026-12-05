@@ -220,13 +220,16 @@ export async function readStats(): Promise<Stats> {
   return { calls: onTime + refunded, onTime, refunded, volume, returned, bonds, products: all.length };
 }
 
-export async function faucetInfo(): Promise<{ enabled: boolean; amount?: bigint; claimsLeft?: number }> {
+// The free Render plan sleeps and can take over a minute to wake, so reads of the gateway wait that long.
+const WAKE_TIMEOUT_MS = 80_000;
+/// unreachable means the gateway did not answer in time, which is not the same as the faucet being switched off.
+export async function faucetInfo(): Promise<{ enabled: boolean; unreachable?: boolean; amount?: bigint; claimsLeft?: number }> {
   try {
-    const r = await fetch(`${GATEWAY}/faucet`, { signal: AbortSignal.timeout(20000) });
+    const r = await fetch(`${GATEWAY}/faucet`, { signal: AbortSignal.timeout(WAKE_TIMEOUT_MS) });
     if (!r.ok) return { enabled: false };
     const j = (await r.json()) as { amount: string; claimsLeft: number };
     return { enabled: true, amount: BigInt(j.amount), claimsLeft: j.claimsLeft };
-  } catch { return { enabled: false }; }
+  } catch { return { enabled: false, unreachable: true }; }
 }
 
 export async function claimFaucet(address: string): Promise<{ ok: true; amount: bigint } | { ok: false; error: string }> {
@@ -246,7 +249,7 @@ export type GatewayListing = {
 export type Catalog = { listings: GatewayListing[]; registration: { open: boolean; factory: Address | null; gateway: Address | null } };
 export async function fetchCatalog(): Promise<Catalog> {
   try {
-    const r = await fetch(`${GATEWAY}/listings`, { signal: AbortSignal.timeout(20000) });
+    const r = await fetch(`${GATEWAY}/listings`, { signal: AbortSignal.timeout(WAKE_TIMEOUT_MS) });
     if (!r.ok) throw new Error(String(r.status));
     const j = (await r.json()) as Partial<Catalog>;
     return { listings: j.listings ?? [], registration: j.registration ?? { open: false, factory: null, gateway: null } };

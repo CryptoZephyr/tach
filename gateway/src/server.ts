@@ -12,6 +12,7 @@ import { loadRegistered, register } from "./register.ts";
 import { checkSellerUrl } from "./sellers.ts";
 import { Store } from "./store.ts";
 import type { ListingTerms } from "./quote.ts";
+import { clientIp } from "./clientip.ts";
 
 const config = loadConfig();
 if (!config.gatewayKey) throw new Error("GATEWAY_PRIVATE_KEY is required to stamp and relay");
@@ -91,7 +92,6 @@ if (process.env.FAUCET_PRIVATE_KEY) {
   const faucetChain = makeChainClients({ rpcUrl: config.rpcUrl, chainId: config.chain.chainId, gatewayKey: process.env.FAUCET_PRIVATE_KEY as `0x${string}` });
   faucet = new Faucet({ store, chain: faucetChain, token: config.chain.token, amount: BigInt(process.env.FAUCET_AMOUNT ?? "20000"), perIpPerDay: Number(process.env.FAUCET_PER_IP_PER_DAY ?? 3) });
 }
-const clientIp = (req: IncomingMessage) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "anon").split(",")[0]!.trim();
 
 // The public app reads this gateway from the browser. It holds no cookies and no secrets, so any origin may call it.
 const CORS = {
@@ -105,7 +105,7 @@ createServer(async (req, res) => {
     res.writeHead(status, { "content-type": "application/json", ...CORS });
     res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
   };
-  const client = req.socket.remoteAddress ?? "anon";
+  const client = clientIp(req);
   const url = new URL(req.url ?? "/", "http://x");
   try {
     if (req.method === "OPTIONS") {

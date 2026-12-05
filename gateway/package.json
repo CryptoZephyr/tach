@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/server.ts",
-    "test": "tsx --test test/units.test.ts test/quote.test.ts test/settle.test.ts test/faucet.test.ts test/register.test.ts",
+    "test": "tsx --test test/units.test.ts test/quote.test.ts test/settle.test.ts test/faucet.test.ts test/register.test.ts test/store.test.ts test/checks.test.ts test/clientip.test.ts",
     "typecheck": "tsc --noEmit",
     "test:integration": "tsx test/integration.ts"
   },

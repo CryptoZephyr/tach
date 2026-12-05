@@ -18,6 +18,8 @@ export async function runChecks(args: {
   }
   for (const field of args.spec.responseFields) {
     const v = r[field];
+    // A contract-creation transaction has no recipient, so Atlas answers with "to": null. The key must still be present.
+    if (field === "to" && args.spec.chainCheck === "tx" && field in r && v === null) continue;
     if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) {
       reasons.push(`missing field: ${field}`);
     }

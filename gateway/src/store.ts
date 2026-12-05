@@ -22,6 +22,9 @@ export interface Statement {
 export interface StoreDb {
   prepare(sql: string): Statement;
   exec(sql: string): Promise<void>;
+  /// Runs fn inside one transaction. The StoreDb handed to fn is bound to that transaction alone,
+  /// so concurrent callers never share its statements. Commits on return, rolls back on throw.
+  transaction<T>(fn: (tx: StoreDb) => Promise<T>): Promise<T>;
 }
 
 function splitStatements(sql: string): string[] {
@@ -120,61 +123,91 @@ class SqliteDb implements StoreDb {
   async exec(sql: string): Promise<void> {
     return Promise.resolve(this.db.exec(sql));
   }
+
+  // One SQLite connection, so transactions run one at a time.
+  private queue: Promise<unknown> = Promise.resolve();
+
+  transaction<T>(fn: (tx: StoreDb) => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      this.db.exec("BEGIN");
+      try {
+        const out = await fn(this);
+        this.db.exec("COMMIT");
+        return out;
+      } catch (e) {
+        this.db.exec("ROLLBACK");
+        throw e;
+      }
+    };
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
 }
 
 class PostgresStatement implements Statement {
-  constructor(private readonly text: string, private readonly owner: PostgresDb) {}
+  constructor(private readonly text: string, private readonly conn: Pool | PoolClient) {}
 
   async run(...params: unknown[]): Promise<{ rowCount: number }> {
-    const res = await this.owner.conn().query(this.text, params);
+    const res = await this.conn.query(this.text, params);
     return { rowCount: Number(res.rowCount ?? 0) };
   }
 
   async get(...params: unknown[]): Promise<Record<string, unknown> | undefined> {
-    const res = await this.owner.conn().query(this.text, params);
+    const res = await this.conn.query(this.text, params);
     return res.rows[0] as Record<string, unknown>;
   }
 
   async all(...params: unknown[]): Promise<Record<string, unknown>[]> {
-    const res = await this.owner.conn().query(this.text, params);
+    const res = await this.conn.query(this.text, params);
     return res.rows as Record<string, unknown>[];
   }
 }
 
-class PostgresDb implements StoreDb {
-  // BEGIN pins one pooled connection until COMMIT or ROLLBACK, so the transaction's statements share it.
-  private tx?: PoolClient;
-
-  constructor(private readonly pool: Pool) {}
-
-  conn(): Pool | PoolClient {
-    return this.tx ?? this.pool;
-  }
+/// A StoreDb bound to one pooled connection for the length of a single transaction.
+class PostgresTx implements StoreDb {
+  constructor(private readonly client: PoolClient) {}
 
   prepare(sql: string): Statement {
-    return new PostgresStatement(toPostgresSql(sql), this);
+    return new PostgresStatement(toPostgresSql(sql), this.client);
   }
 
   async exec(sql: string): Promise<void> {
-    const cmd = sql.trim().toUpperCase();
-    if (cmd === "BEGIN") {
-      if (this.tx) throw new Error("transaction already open");
-      this.tx = await this.pool.connect();
-      await this.tx.query("BEGIN");
-      return;
-    }
-    if (cmd === "COMMIT" || cmd === "ROLLBACK") {
-      if (!this.tx) return;
-      const client = this.tx;
-      this.tx = undefined;
-      try {
-        await client.query(cmd);
-      } finally {
-        client.release();
-      }
-      return;
-    }
+    await this.client.query(sql);
+  }
+
+  transaction<T>(fn: (tx: StoreDb) => Promise<T>): Promise<T> {
+    // Already inside a transaction: join it.
+    return fn(this);
+  }
+}
+
+export class PostgresDb implements StoreDb {
+  constructor(private readonly pool: Pool) {}
+
+  prepare(sql: string): Statement {
+    return new PostgresStatement(toPostgresSql(sql), this.pool);
+  }
+
+  async exec(sql: string): Promise<void> {
     await this.pool.query(sql);
+  }
+
+  async transaction<T>(fn: (tx: StoreDb) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      try {
+        const out = await fn(new PostgresTx(client));
+        await client.query("COMMIT");
+        return out;
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw e;
+      }
+    } finally {
+      client.release();
+    }
   }
 
   close(): void {
