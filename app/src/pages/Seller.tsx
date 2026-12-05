@@ -180,7 +180,7 @@ function RegisterForm({ listing, busy, onSign }: { listing: Address; busy: strin
           listing, id, description: desc.trim(), sellerUrl: url, timeoutMs: Math.round(Number(timeout) * 1000), responseFields: respList,
           inputRules: rows.map((r) => (r.kind === "text" ? { field: r.field, kind: r.kind, maxLength: Number(r.maxLength) } : { field: r.field, kind: r.kind })),
         })}>{busy === "reg" + listing ? "Waiting for the gateway..." : "Sign and register"}</button></div>
-        <Note>Registered listings get the generic check: the answer arrives in time and carries every field you named. The built-in listings add a check against the chain. Buyers see your listing marked as registered by its seller.</Note>
+        <Note>Registered listings get the generic check: the answer arrives in time and carries every field you named. Only Atlas also checks its answer against the chain. Buyers see your listing marked as registered by its seller.</Note>
       </form>
     </details>
   );

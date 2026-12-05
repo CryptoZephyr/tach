@@ -32,7 +32,7 @@ export function Lanes() {
           </div>
           <h3>Answer in {goodS} s. The seller is paid.</h3>
           <p>The seller proves the delivery on the chain, and the escrow releases to them. You got what you paid for.</p>
-          <div className="lane-money"><span>You pay</span><b>{price}</b><span>Seller gets</span><b>{price}</b></div>
+          <div className="lane-money"><span>You pay</span><b>{price}</b><span>Seller gets</span><b>{terms ? tusd(terms.price - (terms.price * BigInt(terms.feeBps)) / 10000n) : "0.00097"}</b></div>
           <div className="lane-src">{realGood ? <>Real call, ticket <Ex kind="address" id={atlas.address}>{short(d.data!.good!.id, 8, 4)}</Ex></> : "Illustration with Atlas terms"}</div>
         </article>
         <article className="lane bad">

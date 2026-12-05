@@ -1,5 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
+const MAX_BODY_BYTES = 16 * 1024;
+
 export type Route = (body: any) => Promise<{ status: number; body: unknown }>;
 
 /// Minimal JSON server for a seller. POST /answer is the seller endpoint. POST /__fault is test-only.
@@ -10,11 +12,21 @@ export function serve(port: number, routes: Record<string, Route>, control?: (mo
       res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
     };
     try {
-      let raw = "";
-      for await (const c of req) raw += c;
       const path = (req.url ?? "/").split("?")[0];
       if (req.method === "GET" && path === "/health") {
         return send(200, { ok: true });
+      }
+      // When SELLER_AUTH_TOKEN is set, only the gateway (which holds the same value) may call a route.
+      const token = process.env.SELLER_AUTH_TOKEN;
+      if (token && req.headers["x-tach-auth"] !== token) return send(401, { error: "unauthorized" });
+      const declared = Number(req.headers["content-length"] ?? 0);
+      if (declared > MAX_BODY_BYTES) { req.resume(); return send(413, { error: "body too large" }); }
+      let raw = "";
+      let size = 0;
+      for await (const c of req) {
+        size += (c as Buffer).length;
+        if (size > MAX_BODY_BYTES) { req.destroy(); return send(413, { error: "body too large" }); }
+        raw += c;
       }
       if (req.method === "POST" && path === "/__fault" && control) {
         control(JSON.parse(raw || "{}").mode);

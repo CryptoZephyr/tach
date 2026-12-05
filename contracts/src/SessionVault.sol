@@ -102,7 +102,8 @@ contract SessionVault is ReentrancyGuard {
             s.day = today;
             s.spentToday = 0;
         }
-        uint256 remaining = s.dailyCap - s.spentToday;
+        // The owner can lower dailyCap below what was already spent today. That leaves nothing for the day, not an underflow.
+        uint256 remaining = s.dailyCap > s.spentToday ? s.dailyCap - s.spentToday : 0;
         if (amount > remaining) revert OverDaily(amount, uint96(remaining));
         s.spentToday += uint96(amount);
 
@@ -115,6 +116,6 @@ contract SessionVault is ReentrancyGuard {
     function remainingToday(address agent) external view returns (uint256) {
         Session storage s = sessions[agent];
         if (s.day != uint64(block.timestamp / 1 days)) return s.dailyCap;
-        return s.dailyCap - s.spentToday;
+        return s.dailyCap > s.spentToday ? s.dailyCap - s.spentToday : 0;
     }
 }

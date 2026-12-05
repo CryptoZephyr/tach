@@ -133,7 +133,7 @@ Across the six cases the buyer ended up 0.003 tUSD8 ahead: four compensations of
 - **200-call soak, last run on the timelocked contracts:** 4 calls at a time against a 10 block promise. 170 on time (85%), 170 paid, 30 refunded, 0 stuck, 0 errors. Every on-time call was paid and every late call was refunded.
 - **What the soaks found:** the first run on the new contracts refunded 95 tickets that were delivered on time, because the settler handled tickets one at a time. The second refunded the first 35 after a start, because a new scan blocked it. Both are fixed, and all three runs are in [docs/PROOF.md](docs/PROOF.md). An earlier soak on the previous contracts found a stamping throughput limit that is also fixed.
 - **Live on production:** three calls through the hosted gateway were answered on time, a fresh seller registered itself and was served, and the newest stamp verifies with both signatures, the post-quantum one on chain.
-- **Tests:** 56 contract tests pass (2 skipped), 35 gateway tests pass.
+- **Tests:** 57 contract tests pass (2 skipped), 53 gateway tests pass.
 
 Read the details, including what went wrong first, in [docs/PROOF.md](docs/PROOF.md).
 
@@ -171,10 +171,10 @@ Full addresses, creation transactions and the retired development listings are i
 git clone --recurse-submodules https://github.com/CryptoZephyr/tach
 cd tach
 
-# contracts, 50 tests
+# contracts, 57 tests (2 skipped)
 (cd contracts && forge test)
 
-# gateway unit tests, 22 tests
+# gateway unit tests, 53 tests
 (cd gateway && npm ci && npm test)
 
 # the site

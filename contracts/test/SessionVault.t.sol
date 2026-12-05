@@ -81,6 +81,22 @@ contract SessionVaultTest is Test {
         vault.draw(address(lumen));
     }
 
+    function test_loweringDailyCapBelowSpend_leavesZero_notUnderflow() public {
+        vm.startPrank(agent);
+        vault.draw(address(atlas));
+        vault.draw(address(atlas));
+        vm.stopPrank();
+        // 2e6 spent today. The owner lowers the cap to 1e6 (the per-call cap of 1e6 must stay within it).
+        vault.setSession(agent, 1e6, 1e6, uint64(block.timestamp + 7 days));
+        assertEq(vault.remainingToday(agent), 0);
+        vm.prank(agent);
+        vm.expectRevert(abi.encodeWithSelector(SessionVault.OverDaily.selector, P1, uint96(0)));
+        vault.draw(address(atlas));
+        // The next day the full lowered cap is available again.
+        vm.warp(block.timestamp + 1 days);
+        assertEq(vault.remainingToday(agent), 1e6);
+    }
+
     function test_dailyCap_stopsThenResetsNextDay() public {
         // daily cap 3e6: atlas (1e6) x3 fits, a fourth does not
         vm.startPrank(agent);

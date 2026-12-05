@@ -94,6 +94,10 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
         setRes({ ticketId: q.ticketId, answer: c.response, deliveryBlock: c.deliveryBlock, withinPromise: c.withinPromise, price, compensation, deliveredAt: mine ? mine.deliveryBlock - mine.requestBlock : null });
         setPhase("answered");
         saveReceipt({ listing: meta.id, address: meta.address, ticketId: String(q.ticketId), at: Date.now(), outcome: "answered" });
+      } else if ([400, 404, 409, 410, 429, 503].includes(cr.status) || /nothing was charged/i.test(String(c.error))) {
+        // The gateway stopped before the buy, so nothing left the wallet and there is nothing to refund.
+        setMsg(`${c.error ?? `The gateway returned ${cr.status}`}${/nothing was charged/i.test(String(c.error)) ? "" : " Nothing was charged."}`);
+        setPhase("error");
       } else {
         setRes({ ticketId: q.ticketId, reason: c.error ?? `The gateway returned ${cr.status}`, price, compensation });
         setPhase("refund");

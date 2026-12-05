@@ -35,7 +35,7 @@ export function Listing({ id }: { id: string }) {
                 {t.paused && <><dt>Status</dt><dd>Paused by the seller</dd></>}
               </dl>
               <details className="more"><summary>More details</summary>
-                <dl className="kv mono"><dt>Compensation paid from</dt><dd>the seller's bond</dd><dt>Seller fee</dt><dd>{t.feeBps / 100}%, on collect only</dd><dt>Ticket lifetime</dt><dd>{t.lifetime} blocks</dd><dt>Contract</dt><dd><Ex kind="address" id={meta.address} /></dd></dl>
+                <dl className="kv mono"><dt>Compensation paid from</dt><dd>the seller's bond</dd><dt>Seller fee</dt><dd>{t.feeBps / 100}%, on collect only</dd><dt>Witness</dt><dd><Ex kind="address" id={t.gateway} /> (stamps requests and deliveries)</dd><dt>Ticket lifetime</dt><dd>{t.lifetime} blocks</dd><dt>Contract</dt><dd><Ex kind="address" id={meta.address} /></dd></dl>
               </details>
               <BondBar terms={t} compact />
               <Record terms={t} compact />

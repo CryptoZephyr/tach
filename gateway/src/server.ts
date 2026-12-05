@@ -9,7 +9,7 @@ import { Settler } from "./settle.ts";
 import { Faucet } from "./faucet.ts";
 import { Stamper } from "./stamper.ts";
 import { loadRegistered, register } from "./register.ts";
-import { checkSellerUrl } from "./sellers.ts";
+import { checkSellerUrl, probeSeller } from "./sellers.ts";
 import { Store } from "./store.ts";
 import type { ListingTerms } from "./quote.ts";
 import { clientIp } from "./clientip.ts";
@@ -27,6 +27,7 @@ const verifyBatch =
     : undefined;
 const loaded = await loadRegistered(store, config.registry);
 if (loaded) console.log(`loaded ${loaded} registered listing(s)`);
+const readyLimiter = new RateLimiter(Number(process.env.READY_PER_MINUTE ?? 30));
 const registerLimiter = new RateLimiter(Number(process.env.REGISTER_PER_MINUTE ?? 5));
 const stamper = new Stamper({ store, chain, signRoot: signer?.sign, verifyBatch });
 if (config.stamperEnabled) stamper.start(250);
@@ -142,7 +143,9 @@ createServer(async (req, res) => {
       try {
         const u = new URL(spec.sellerUrl);
         if (spec.registered) {
-          ready = (await checkSellerUrl(spec.sellerUrl)) === null && (await fetch(`${u.origin}/health`, { signal: AbortSignal.timeout(4000), redirect: "manual" })).ok;
+          // Registered sellers are third parties, so this endpoint cannot be used to make the gateway probe them in bulk.
+          if (!readyLimiter.allow(clientIp(req))) return send(429, { error: "too many readiness checks, wait a minute" });
+          ready = (await checkSellerUrl(spec.sellerUrl)) === null && (await probeSeller(spec.sellerUrl, 4000));
           return send(200, { listing: spec.id, ready });
         }
         ready = u.hostname === "127.0.0.1" || u.hostname === "localhost" || (await fetch(`${u.origin}/health`, { signal: AbortSignal.timeout(4000) })).ok;
