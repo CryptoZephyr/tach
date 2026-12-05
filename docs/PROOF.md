@@ -74,3 +74,14 @@ After the redeploy, three calls went through the hosted gateway at https://tach-
 The newest stamp on that gateway carries both signatures, and both verify. The ECDSA signature checks against the gateway wallet. The ML-DSA-65 signature passes the on-chain verifier at `0x09e07f66a47e7f265e547a0958cb3a6f80f15704` as a read-only call. The Live page has a button that makes the same check from the browser.
 
 Self-serve onboarding was tried the same way. A fresh wallet that is not the gateway wallet made a listing through the factory ([`0x7DBE009B0b4FE1de962dbD28BA60f782785CF278`](https://explorer-test.qday.info/address/0x7DBE009B0b4FE1de962dbD28BA60f782785CF278), created in [`0x4fac6562...eb80fb`](https://explorer-test.qday.info/tx/0x4fac65622f53088c5f260b3424a3901a53390471a942225121c21d7563eb80fb)). A registration signed by a different wallet was refused with a 401. The one signed by the listing's seller was accepted as `fx-mirror`, and a paid call to it was answered inside its promise. Its first attempt failed with nothing charged because the treasury wallet, which is also the gateway wallet, had sent transactions outside the gateway and left its cached nonce stale. The gateway now re-reads the nonce and retries once.
+
+## After the audit fixes
+
+The hosted gateway and all three sellers were redeployed from commit `388601d`, with the sellers now requiring a shared secret from the gateway. Two more Atlas calls went through it on 5 December 2026.
+
+| Case | Result | Ticket |
+| --- | --- | --- |
+| Real transaction hash | answered, then collected by the settler | `0x7fa9b0db...339942` |
+| Transaction hash that does not exist | the seller answered 404, the gateway stamped no delivery, and the settler refunded the buyer with compensation | `0xe2adb121...0af764` |
+
+Calling a seller directly without the secret returns 401, so the sellers can no longer be used as open endpoints.
