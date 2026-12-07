@@ -46,7 +46,8 @@ Why this works is arithmetic. A miss pays the buyer the price back plus a compen
 ## What this does not claim
 
 - Each hop is an ordinary ticket. The gateway links them through the ticket id Brief returns. It is not one atomic transaction.
-- The refund in hop 1 landed about a minute after the agent saw the failure. The agent waits for it and then sweeps. The listings pay the agent address, not the vault, so the sweep is an SDK step.
+- The agent saw the failure after 31 seconds, but the hop 1 refund landed 4 minutes 47 seconds after the purchase (block 5114349 to block 5114632, refund transaction `0x206993b5341e90ff6b8638b84fb961342e9f69388522be5404648fd78e2d55f4`). Brief's ticket lifetime and collect window are 120 blocks each, and a refund waits for both. The hop 2 refund, on FX's shorter windows, landed after 74 blocks (`0x9f0ab6d1367a3ad38b7d0d92944c3cd91a52db6e06abb6372ea31f248d31297b`). A new Brief listing with shorter windows would refund faster. The listing is fixed once made, so this one stays as it is.
+- The agent waits for the refund and then sweeps it to the vault. The listings pay the agent address, not the vault, so the sweep is an SDK step.
 - All three parties are ours. Brief, its supplier FX and the buyer agent run on our infrastructure, so this shows the mechanism works and not that outsiders use it.
 - The gateway is still the witness for both hops. Nothing here removes that trust assumption.
 - Brief's rate comes from FX and is not checked against the chain.
