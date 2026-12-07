@@ -55,6 +55,25 @@ Deadlines are counted in Aevum blocks, not seconds, so no clock can be bent. Blo
 - That the gateway stays up. If it does not, buyers get refunds.
 - Anything on mainnet. This is a testnet build with test tokens.
 
+## Roadmap: removing the trusted witness
+
+Today each listing names one witness key, and the gateway holds it. None of the options below is built. They are listed in the order we would try them, with what each one fixes and what it leaves open.
+
+What the witness can do wrong:
+
+- Forge a delivery stamp, so a late or false answer is paid out.
+- Run different checks than the ones it claims to run.
+- Refuse to stamp an honest delivery, so the seller is refunded for an answer that arrived on time.
+
+Refusing to stamp hurts sellers, not buyers, because the default outcome is a refund. The first two hurt buyers.
+
+1. A second independent witness. The listing would name two keys, and a delivery needs both stamps. Forging then takes two operators acting together. Withholding gets easier, since either one can block a delivery, so a seller would need a way to replace a witness that stops answering. This needs a contract change, which a new listing would carry.
+2. A bonded witness. The witness locks its own deposit, and a proven false stamp slashes it. This only works for faults the chain can prove, such as a delivery stamped for an answer that fails a check the chain can run. Late or withheld stamps are not provable this way.
+3. A TEE co-signer. The stamping key would live inside a trusted execution environment, with a public attestation that says which code holds it. The contract would accept stamps only from that key. This replaces trust in the operator with trust in the published code and the chip vendor. It does not stop the host from dropping network traffic, so withholding stays possible. The enclave's clock comes from the host, so only block numbers can be trusted for timing. Checking an attestation quote on chain would be costly on Aevum, so in practice the owner registers the key and anyone can verify the quote off chain. The attestation formats have a record of breaks, so this lowers the trust requirement without removing it.
+4. Seller-side proof. Where an answer can be checked against the chain, as Atlas does, the contract could check it directly and need no witness for that fact. This covers only facts the chain can see.
+
+What we would not claim at any stage: that the gateway is decentralised before at least the first two items exist and have run on a testnet with outside operators.
+
 ## Reporting
 
 This is a hackathon build. If you find a hole, open an issue on the repository.
