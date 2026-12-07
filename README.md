@@ -2,11 +2,15 @@
 
 **A money-back guarantee for paid AI agent calls: the seller puts up a bond, and if the answer is late, a contract refunds you plus extra.**
 
-[Open the app](https://tach-hq.vercel.app) · [Live numbers](https://tach-hq.vercel.app/#/live) · [Gateway health](https://tach-gateway.onrender.com/health) · [Contracts](#deployments) · [Proof](docs/PROOF.md)
+[Open the app](https://tach-hq.vercel.app) · [Demo video](https://youtu.be/nnQEMQfAWzY) · [Live numbers](https://tach-hq.vercel.app/#/live) · [Gateway health](https://tach-gateway.onrender.com/health) · [Contracts](#deployments) · [Proof](docs/PROOF.md)
 
 <img src="docs/screenshots/home.png" alt="Tach home page: the headline Late answer? Money back, and a live panel of calls guaranteed, delivered on time, refunded automatically and tUSD8 backing the sellers" width="820">
 
 Built for the Aevum Builder Challenge #1 on DoraHacks. Runs on the QDay Aevum testnet (chain 44005) with test tokens.
+
+## Demo video
+
+A 2 minute 27 second walkthrough of a live call, the cascade and the refund proof: https://youtu.be/nnQEMQfAWzY
 
 ## The problem
 
