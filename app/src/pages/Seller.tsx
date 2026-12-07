@@ -3,7 +3,7 @@ import { isAddress, parseUnits, type Address } from "viem";
 import { useWallet } from "../wallet";
 import { FACTORY, GATEWAY_WALLET, TOKEN, type ListingMeta } from "../config";
 import { aevum } from "../config";
-import { erc20Abi, factoryAbi, fetchCatalog, gatewayListings, guaranteeAbi, loadTickets, postRegistration, pub, readTerms, registrationMessage, tusd, blocksToSeconds, type RegistrationTerms, type Terms, type TicketView } from "../chain";
+import { erc20Abi, factoryAbi, fetchCatalog, gatewayListings, guaranteeAbi, loadTickets, postRegistration, pub, readTerms, registrationMessage, tusd, span, type RegistrationTerms, type Terms, type TicketView } from "../chain";
 import { BondBar, CallRow, Checklist, Ex, Note, Record, Status, useAsync, useHead, type Step } from "../ui";
 import { Ruler } from "../Ruler";
 import { ConnectGate } from "./Gate";
@@ -70,7 +70,7 @@ export function Seller() {
                       if (!r.ok) throw new Error(r.error);
                     })} />
                   : <Note>Not served by the Tach gateway yet. This listing does not name the Tach gateway as its witness, or registration is off. Run your own gateway at the address you set.</Note>)}
-                <dl className="kv mono"><dt>Price</dt><dd>{tusd(m.terms.price)} tUSD8</dd><dt>Promise</dt><dd>{m.terms.promise} blocks</dd><dt>Compensation</dt><dd>{m.terms.compBps / 100}%</dd><dt>Fee</dt><dd>{m.terms.feeBps / 100}%</dd><dt>Gateway</dt><dd><Ex kind="address" id={m.terms.gateway} /></dd></dl>
+                <dl className="kv mono"><dt>Price</dt><dd>{tusd(m.terms.price)} tUSD8</dd><dt>Answer within</dt><dd>{span(m.terms.promise)}</dd><dt>Compensation</dt><dd>{m.terms.compBps / 100}%</dd><dt>Fee</dt><dd>{m.terms.feeBps / 100}%</dd><dt>Gateway</dt><dd><Ex kind="address" id={m.terms.gateway} /></dd></dl>
                 <BondBar terms={m.terms} />
                 <Record terms={m.terms} />
                 <GatewayControls address={m.address} current={m.terms.gateway} busy={busy} send={(fn, args) => act(fn + m.address, async () => { await call(m.address, fn, args); })} />
@@ -120,11 +120,11 @@ function CreateForm({ busy, onCreate }: { busy: string | null; onCreate: (p: any
     <div className="grid two">
       <form className="f" onSubmit={(e) => e.preventDefault()}>
                 <label className="fld">Price per call, tUSD8<input type="text" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
-        <label className="fld">Deadline, in blocks<span className="small muted">About one block per second. 10 blocks is about 10 seconds.</span><input type="text" inputMode="numeric" value={promise} onChange={(e) => setPromise(e.target.value)} /></label>
+        <label className="fld">Deadline, in seconds<span className="small muted">How long you have to answer. The chain counts in blocks, about one per second, so 10 here is about 10 seconds.</span><input type="text" inputMode="numeric" value={promise} onChange={(e) => setPromise(e.target.value)} /></label>
         <details className="more"><summary>Advanced terms</summary><div className="stack" style={{ paddingTop: 8 }}>
         <label className="fld">Witness (gateway) address<span className="small muted">The key that stamps requests and deliveries. Leave the Tach default unless you run your own.</span><input type="text" value={gateway} onChange={(e) => setGateway(e.target.value.trim())} /></label>
-        <label className="fld">Ticket lifetime, blocks<input type="text" inputMode="numeric" value={life} onChange={(e) => setLife(e.target.value)} /></label>
-        <label className="fld">Collect window, blocks<input type="text" inputMode="numeric" value={win} onChange={(e) => setWin(e.target.value)} /></label>
+        <label className="fld">Ticket lifetime, in seconds<input type="text" inputMode="numeric" value={life} onChange={(e) => setLife(e.target.value)} /></label>
+        <label className="fld">Collect window, in seconds<input type="text" inputMode="numeric" value={win} onChange={(e) => setWin(e.target.value)} /></label>
         <label className="fld">Extra paid to a buyer on a miss, percent of price<input type="text" inputMode="decimal" value={comp} onChange={(e) => setComp(e.target.value)} /></label>
         <label className="fld">Fee Tach takes when you are paid, percent (max 10)<input type="text" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} /></label>
         </div></details>
@@ -134,7 +134,7 @@ function CreateForm({ busy, onCreate }: { busy: string | null; onCreate: (p: any
       <div className="stack">
         <h3>What buyers will see</h3>
         <Ruler s={{ promise: p, settle: p + n(win), elapsed: 0, deliveredAt: null, refunded: false }} />
-        <p>Delivered within <b>{p}</b> blocks (about {blocksToSeconds(p)} seconds) and you collect {price} tUSD8 less a {fee}% fee. Miss it and the buyer gets the price back plus {comp}% of the price from your bond. Your bond must cover that compensation for every open ticket.</p>
+        <p>Answer within <b>{span(p)}</b> and you collect {price} tUSD8 less a {fee}% fee. Miss it and the buyer gets the price back plus {comp}% of the price from your bond. Your bond must cover that compensation for every open ticket.</p>
       </div>
     </div>
   );
@@ -206,10 +206,10 @@ function GatewayControls({ address, current, busy, send }: { address: Address; c
   return (
     <details className="more"><summary>Change the witness key</summary>
       <div className="stack" style={{ paddingTop: 8 }}>
-        <p className="small muted" style={{ margin: 0 }}>The witness key stamps every request and delivery. Swapping it takes {delay} blocks (about {blocksToSeconds(delay)} seconds), the time the longest open ticket needs to settle. New buys pause while a change waits.</p>
+        <p className="small muted" style={{ margin: 0 }}>The witness key stamps every request and delivery. Swapping it takes {span(delay)}, the time the longest open ticket needs to settle. New buys pause while a change waits.</p>
         {queued ? (
           <>
-            <Note>Change queued to <span className="mono">{pending}</span>. {left === null ? "" : left > 0 ? `It can be applied in ${left} blocks (about ${blocksToSeconds(left)} seconds).` : "The delay has passed. Anyone can apply it now."}</Note>
+            <Note>Change queued to <span className="mono">{pending}</span>. {left === null ? "" : left > 0 ? `It can be applied in ${span(left)}.` : "The delay has passed. Anyone can apply it now."}</Note>
             <div className="row-actions">
               <button className="btn primary" disabled={!!busy || (left ?? 1) > 0} onClick={() => send("applyGateway", [])}>Apply the change</button>
               <button className="btn" disabled={!!busy} onClick={() => send("cancelGatewayChange", [])}>Cancel it</button>

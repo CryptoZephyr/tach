@@ -4,13 +4,14 @@ export type RulerState = { promise: number; settle: number; elapsed: number; del
 
 export function describe(s: RulerState) {
   if (s.refused) return "Refused before payment. Not charged.";
-  const p = `Promise ${s.promise} blocks.`;
+  // One block is about one second, so the ruler counts seconds.
+  const p = `Promise ${s.promise} seconds.`;
   if (s.deliveredAt != null) {
     const on = s.deliveredAt <= s.promise;
-    return `${p} Delivered ${s.deliveredAt} blocks after the request, ${on ? "on time" : "late, " + (s.deliveredAt - s.promise) + " blocks over"}.${s.refunded ? " Refunded." : ""}`;
+    return `${p} Delivered ${s.deliveredAt} seconds after the request, ${on ? "on time" : "late, " + (s.deliveredAt - s.promise) + " seconds over"}.${s.refunded ? " Refunded." : ""}`;
   }
   if (s.refunded) return `${p} Never delivered. Refunded.`;
-  return s.elapsed > s.promise ? `${p} Promise passed at block ${s.promise}, no delivery yet.` : `${p} Waiting, block ${s.elapsed}.`;
+  return s.elapsed > s.promise ? `${p} Time is up, no delivery yet.` : `${p} Waiting, ${s.elapsed} seconds in.`;
 }
 
 export function Ruler({ s }: { s: RulerState }) {
@@ -49,13 +50,13 @@ export function Ruler({ s }: { s: RulerState }) {
       <line className="base dash" x1={x1} x2={x2} y1={y} y2={y} />
       <path className="brk" d={`M${x1 + 22} ${y - 8} l6 16 M${x1 + 30} ${y - 8} l6 16`} fill="none" />
       <line className="t" x1={x2} x2={x2} y1={y - 12} y2={y} />
-      <text x={x2} y={y + 18} textAnchor="end">{narrow ? s.settle : `settle ${s.settle}`}</text>
+      <text x={x2} y={y + 18} textAnchor="end">{narrow ? `${s.settle}s` : `settles at ${s.settle} s`}</text>
       <line className="needle" x1={px(s.promise)} x2={px(s.promise)} y1={y - 30} y2={y + 4} />
       <path className="needle-t" d={`M${px(s.promise) - 4} ${y - 30} h8 l-4 7 z`} />
-      <text className="acc" x={px(s.promise)} y={y - 36} textAnchor="middle">{narrow ? s.promise : `PROMISE ${s.promise}`}</text>
+      <text className="acc" x={px(s.promise)} y={y - 36} textAnchor="middle">{narrow ? `${s.promise}s` : `PROMISE ${s.promise} s`}</text>
       {s.deliveredAt != null && <>
         <circle className={on ? "paid" : "late"} cx={dx} cy={y} r={6} />
-        <text className={on ? "ok" : "strong"} x={dx} y={y - 14} textAnchor="middle">{on ? `block ${s.deliveredAt}` : `late +${s.deliveredAt - s.promise}`}</text>
+        <text className={on ? "ok" : "strong"} x={dx} y={y - 14} textAnchor="middle">{on ? `${s.deliveredAt} s` : `late +${s.deliveredAt - s.promise} s`}</text>
       </>}
       {s.refunded && <>
         <rect className="ref" x={x2 - 6} y={y - 6} width={12} height={12} />

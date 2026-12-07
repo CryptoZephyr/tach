@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { pub, short, tusd, blocksToSeconds, type TicketView, type Terms } from "./chain";
+import { pub, short, tusd, blocksToSeconds, span, type TicketView, type Terms } from "./chain";
 import { EXPLORER, byId } from "./config";
 import { Ruler } from "./Ruler";
 
@@ -44,11 +44,11 @@ export function ticketStatus(t: TicketView) {
 export function ticketSentence(t: TicketView) {
   if (t.deliveredAt != null) {
     const on = t.deliveredAt <= t.promise;
-    return `Delivered ${t.deliveredAt} blocks after the request. Promise was ${t.promise}.${on ? "" : " Late."}`;
+    return `Answered in ${span(t.deliveredAt)}. The promise was ${span(t.promise)}.${on ? "" : " Late."}`;
   }
-  if (t.state === "refunded") return `No delivery within ${t.promise} blocks. Price back plus compensation.`;
-  if (t.state === "collected") return `Delivered within ${t.promise} blocks.`;
-  return `Promise is ${t.promise} blocks.`;
+  if (t.state === "refunded") return `No answer within ${span(t.promise)}. Price back plus compensation.`;
+  if (t.state === "collected") return `Answered within ${span(t.promise)}.`;
+  return `The promise is ${span(t.promise)}.`;
 }
 
 export function TicketRow({ t }: { t: TicketView }) {

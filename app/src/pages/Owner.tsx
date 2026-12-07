@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { isAddress, parseAbi, parseUnits, type Address } from "viem";
 import { useWallet } from "../wallet";
 import { LISTINGS, TOKEN } from "../config";
-import { erc20Abi, findVaults, loadTickets, pub, sessionAgents, tusd, vaultAbi, type TicketView } from "../chain";
+import { erc20Abi, findVaults, loadTickets, pub, sessionAgents, span, tusd, vaultAbi, type TicketView } from "../chain";
 import { VAULT_BYTECODE } from "../vaultBytecode";
 import { Checklist, Ex, Note, Status, CallRow, useHead, type Step } from "../ui";
 import { ConnectGate } from "./Gate";
@@ -156,11 +156,11 @@ export function Owner() {
                 <div><div className="big">{tusd(totals.back)}</div><div className="label">Refunded, tUSD8</div></div>
                 <div><div className="big">{tusd(totals.comp)}</div><div className="label">Compensation earned, tUSD8</div></div>
               </div>
-              <p className="small muted" style={{ marginTop: 12 }}>Counted from your agents' calls in the last {win} blocks. Each figure comes from chain data.</p>
+              <p className="small muted" style={{ marginTop: 12 }}>Counted from your agents' calls in the last {span(win)}. Each figure comes from chain data.</p>
             </section>
 
             <section className="block" id="feed" style={{ borderBottom: 0 }}><span className="label">4. Calls your agents made</span>
-              {tickets.length === 0 ? <Note>No calls from your agents in the last {win} blocks, about {Math.round(win / 60)} minutes.</Note> : <div className="stack">{tickets.map((t) => <CallRow key={t.id} t={t} />)}</div>}
+              {tickets.length === 0 ? <Note>No calls from your agents in the last {span(win)}.</Note> : <div className="stack">{tickets.map((t) => <CallRow key={t.id} t={t} />)}</div>}
               {win < 40000 && <div className="row-actions" style={{ marginTop: 16 }}><button className="btn" onClick={() => setWin((n) => n + 4000)}>Look further back</button></div>}
             </section>
           </>

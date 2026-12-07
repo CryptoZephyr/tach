@@ -1,5 +1,5 @@
 import { LISTINGS } from "../config";
-import { readTerms, tusd } from "../chain";
+import { readTerms, tusd, span } from "../chain";
 import { useAsync } from "../ui";
 import { LivePanel } from "../LivePanel";
 import { Lanes } from "../Lanes";
@@ -51,7 +51,7 @@ export function Landing() {
               <h3>{l.name}</h3>
               <p>{l.line}</p>
               <div className="price">{t ? tusd(t.price) : "..."} <span>tUSD8 per call</span></div>
-              <dl className="kv mono"><dt>Deadline</dt><dd>{t ? `${t.promise} blocks` : "..."}</dd><dt>If late</dt><dd>{t ? `refund + ${t.compBps / 100}%` : "..."}</dd></dl>
+              <dl className="kv mono"><dt>Answer within</dt><dd>{t ? span(t.promise) : "..."}</dd><dt>If late</dt><dd>{t ? `refund + ${t.compBps / 100}%` : "..."}</dd></dl>
               <span className="more">Open this call</span>
             </a>); })}
         </div>

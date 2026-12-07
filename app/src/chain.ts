@@ -79,6 +79,14 @@ export const tusd = (v: bigint, max = 6) => {
 };
 export const short = (h: string, a = 6, b = 4) => `${h.slice(0, a)}...${h.slice(-b)}`;
 export const blocksToSeconds = (b: number) => Math.round(b * 1.02);
+/// Plain-words length of time for a count of blocks. Buyers see seconds and minutes, never blocks.
+export const span = (b: number) => {
+  const s = blocksToSeconds(b);
+  if (s < 90) return `${s} second${s === 1 ? "" : "s"}`;
+  if (s < 5400) return `${Math.round(s / 60)} minutes`;
+  const h = Math.round(s / 3600);
+  return `${h} hour${h === 1 ? "" : "s"}`;
+};
 
 // ---- tickets ----
 export type TicketView = {

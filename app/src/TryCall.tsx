@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { useWallet } from "./wallet";
 import { GATEWAY, aevum, type ListingMeta } from "./config";
-import { gatewayDelivered, listingReady, guaranteeAbi, pub, ticketState, tokenBalance, blocksToSeconds, tusd, short, type Terms } from "./chain";
+import { gatewayDelivered, listingReady, guaranteeAbi, pub, ticketState, tokenBalance, blocksToSeconds, span, tusd, short, type Terms } from "./chain";
 import { Ex, Note, Status } from "./ui";
 import { Ruler } from "./Ruler";
 
@@ -116,7 +116,7 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
   return (
     <div className="try" id="try">
       <div className="try-head"><h2 className="sec" style={{ marginBottom: 8 }}>Try a guaranteed call</h2>
-        <p className="muted" style={{ margin: 0 }}>You pay {tusd(terms.price)} tUSD8 and sign once. No gas. If the answer misses {terms.promise} blocks (about {blocksToSeconds(terms.promise)} seconds), it comes back to you plus {terms.compBps / 100}%.</p></div>
+        <p className="muted" style={{ margin: 0 }}>You pay {tusd(terms.price)} tUSD8 and sign once. No gas. If the answer takes longer than {span(terms.promise)}, your money comes back plus {terms.compBps / 100}%.</p></div>
 
       {!w.hasWallet && <div className="stack"><Note>Buying a call needs a browser wallet such as MetaMask, set to Aevum testnet. No wallet yet? You can still see how a call settles below.</Note><div className="row-actions"><button className="btn" onClick={() => document.getElementById("recent")?.scrollIntoView({ behavior: "smooth" })}>See a real settled call</button></div></div>}
       {w.hasWallet && !w.account && <div className="row-actions"><button className="btn primary lg" onClick={w.connect} disabled={w.connecting}>{w.connecting ? "Check your wallet..." : "Connect wallet"}</button></div>}
@@ -136,7 +136,7 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
           {low && <Note problem>Your wallet holds {tusd(bal ?? 0n)} tUSD8 and this call costs {tusd(terms.price)}. You need test tUSD8 on Aevum testnet to try a call.</Note>}
           <div className="row-actions"><button className="btn primary lg" type="submit" disabled={busy || low || fields.some((f) => !(values[f.field] ?? "").trim()) || terms.paused || !ready}>{phase === "quoting" ? "Getting your quote..." : phase === "signing" ? "Confirm in your wallet..." : phase === "waiting" ? "Waiting for the answer..." : !ready ? "Waking the seller..." : `Buy for ${tusd(terms.price)} tUSD8`}</button></div>
           {terms.paused && <Note problem>This listing is paused by its seller.</Note>}
-          {phase === "waiting" && <p className="small muted">Your payment is in escrow. The seller has {terms.promise} blocks, about {Math.round(terms.promise * 1.02)} seconds, once the gateway stamps your request.</p>}
+          {phase === "waiting" && <p className="small muted">Your payment is in escrow. The seller has {span(terms.promise)} to answer, counted from when the gateway stamps your request.</p>}
         </form>
       )}
 

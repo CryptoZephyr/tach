@@ -1,5 +1,5 @@
 import { LISTINGS } from "../config";
-import { readTerms, tusd, blocksToSeconds, fetchCatalog, metaFromGateway } from "../chain";
+import { readTerms, tusd, blocksToSeconds, span, fetchCatalog, metaFromGateway } from "../chain";
 import { useAsync, Record } from "../ui";
 
 export function Listings() {
@@ -21,7 +21,7 @@ export function Listings() {
             <a key={l.id} className="product" href={`#/listing/${l.id}`}>
               <h3>{l.name}{l.registered && <span className="small muted"> / registered by its seller</span>}</h3><p>{l.line}</p>
               <div className="price">{t ? tusd(t.price) : "..."} <span>tUSD8 per call</span></div>
-              <dl className="kv mono"><dt>Promise</dt><dd>{t ? `${t.promise} blocks, about ${blocksToSeconds(t.promise)} s` : "..."}</dd><dt>If late</dt><dd>{t ? `refund + ${t.compBps / 100}%` : "..."}</dd></dl>
+              <dl className="kv mono"><dt>Answer within</dt><dd>{t ? span(t.promise) : "..."}</dd><dt>If late</dt><dd>{t ? `refund + ${t.compBps / 100}%` : "..."}</dd></dl>
               {t && <Record terms={t} compact />}
               <span className="more">See terms and record</span>
             </a>); })}
