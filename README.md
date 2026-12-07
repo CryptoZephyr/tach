@@ -22,7 +22,7 @@ Tach makes the promise something the chain enforces. The seller names a deadline
 Tach is a delivery guarantee for paid API calls, like "30 minutes or it's free", enforced by code.
 
 - **Buyers** sign one gasless payment per call. The price goes into escrow. If the seller is on time they are paid, and if not you get the price back plus compensation from their bond.
-- **Sellers** create a listing with a price, a deadline in blocks and a bond that covers the compensation. A listing can only sell while its free bond covers the next compensation.
+- **Sellers** create a listing with a price, a deadline (counted in Aevum blocks, about one second each) and a bond that covers the compensation. A listing can only sell while its free bond covers the next compensation.
 - **The gateway** is the witness. It starts a block clock when it forwards the request, checks the answer, and publishes signed, Merkle-anchored stamps for the request and the delivery. It cannot move your money. The contract only pays out on proofs against those anchored roots.
 - **Anyone** can trigger a refund once a ticket has expired without a valid delivery. If the gateway goes down, every open ticket refunds.
 
@@ -40,17 +40,17 @@ The Start page is a five-step checklist. Each step turns green when it is done: 
 
 ### 2. Get test money
 
-The Start page has a button that sends 0.02 tUSD8 to your wallet from a faucet wallet. One claim per address, three per IP address per day. A call costs 0.001 to 0.005.
+The Start page has a button that sends 0.02 tUSD8 to your wallet from a faucet wallet. One claim per address, three per IP address per day. A call costs 0.001 to 0.0055.
 
 ### 3. Pick a call and buy it
 
-Open a call. Atlas explains an Aevum transaction and checks the answer against the chain. Lumen gives a short model reply. FX returns an exchange rate. Paste an input, press the buy button and sign once. There is no gas to pay.
+Open a call. Atlas explains an Aevum transaction and checks the answer against the chain. Lumen gives a short model reply. FX returns an exchange rate. Brief writes a one-line rate note by buying the rate through Tach itself. Paste an input, press the buy button and sign once. There is no gas to pay.
 
 <img src="docs/screenshots/call.png" alt="The Atlas call page with its terms, bond and the Try this call button" width="820">
 
 ### 4. Watch the clock
 
-The page shows the escrow, the 10 block deadline and the answer. It ends with either "Delivered on time, the seller was paid" or "Late, your refund is on its way".
+The page shows the escrow, the 10 second deadline and the answer. It ends with either "Delivered on time, the seller was paid" or "Late, your refund is on its way".
 
 ### 5. See the whole record
 
@@ -133,7 +133,7 @@ Across the six cases the buyer ended up 0.003 tUSD8 ahead: four compensations of
 - **200-call soak, last run on the timelocked contracts:** 4 calls at a time against a 10 block promise. 170 on time (85%), 170 paid, 30 refunded, 0 stuck, 0 errors. Every on-time call was paid and every late call was refunded.
 - **What the soaks found:** the first run on the new contracts refunded 95 tickets that were delivered on time, because the settler handled tickets one at a time. The second refunded the first 35 after a start, because a new scan blocked it. Both are fixed, and all three runs are in [docs/PROOF.md](docs/PROOF.md). An earlier soak on the previous contracts found a stamping throughput limit that is also fixed.
 - **Live on production:** three calls through the hosted gateway were answered on time, a fresh seller registered itself and was served, and the newest stamp verifies with both signatures, the post-quantum one on chain.
-- **Tests:** 57 contract tests pass (2 skipped), 59 gateway tests pass.
+- **Tests:** 56 contract tests pass (2 skipped), 59 gateway tests pass.
 
 Read the details, including what went wrong first, in [docs/PROOF.md](docs/PROOF.md).
 
@@ -155,7 +155,7 @@ Aevum testnet, chain 44005. RPC `https://rpc-test.qday.info`, explorer `https://
 | Brief listing | [`0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610`](https://explorer-test.qday.info/address/0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610) | [`0x4bdb2bedb28eb0c374517aeec759e98acd59cf8f7fb19ab4af8637bcb5b6fb6c`](https://explorer-test.qday.info/tx/0x4bdb2bedb28eb0c374517aeec759e98acd59cf8f7fb19ab4af8637bcb5b6fb6c) |
 | FX listing | [`0x5335aa5e0923e45D60eD6FB712417EEC53535fB5`](https://explorer-test.qday.info/address/0x5335aa5e0923e45D60eD6FB712417EEC53535fB5) | [`0xef1ab6dc37bf31d901a7b11c9be09c343b252067d0fd3513c81dd733142df5c6`](https://explorer-test.qday.info/tx/0xef1ab6dc37bf31d901a7b11c9be09c343b252067d0fd3513c81dd733142df5c6) |
 
-The transaction column shows the deployment for the factory and vault, and the `createListing` call for each listing. The listings are owned by their own seller wallet, `0xA6E4dA59AC5Aa505d0A3E0D2a2Fec6f8F5F1EcE5`, which is not the gateway wallet. The lab listing used for the proof runs is in [docs/PROOF.md](docs/PROOF.md) with its own transactions.
+Every contract above is source verified on the explorer. The transaction column shows the deployment for the factory and vault, and the `createListing` call for each listing. The listings are owned by their own seller wallet, `0xA6E4dA59AC5Aa505d0A3E0D2a2Fec6f8F5F1EcE5`, which is not the gateway wallet. The lab listing used for the proof runs is in [docs/PROOF.md](docs/PROOF.md) with its own transactions.
 
 Full addresses, creation transactions and the retired development listings are in [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
 
@@ -166,7 +166,7 @@ Full addresses, creation transactions and the retired development listings are i
 | `contracts/` | Foundry project: `CallGuarantee` (escrow, bond, stamps, collect, refund), `TachFactory`, `SessionVault` |
 | `gateway/` | The witness: quote, buy, stamp, forward, check, prove and settle. Also the faucet. Lab tools are in `gateway/test/lab/` |
 | `sellers/` | Four sample sellers: Atlas (chain lookup), Lumen (model reply), FX (exchange rate) and Brief, an agent that buys the rate through Tach before it answers |
-| `agent/` | A small SDK: `ask({ listing, input, account })` buys one guaranteed call |
+| `agent/` | A small SDK: `ask({ listing, input, account })` buys one guaranteed call, plus the cascade runner that buys Brief from a vault budget |
 | `app/` | The website: Start walkthrough, calls, live numbers, agent budgets, seller portal |
 | `docs/` | Architecture, threat model, proof, demo script, deployments, brand |
 
@@ -176,7 +176,7 @@ Full addresses, creation transactions and the retired development listings are i
 git clone --recurse-submodules https://github.com/CryptoZephyr/tach
 cd tach
 
-# contracts, 57 tests (2 skipped)
+# contracts, 56 tests (2 skipped)
 (cd contracts && forge test)
 
 # gateway unit tests, 59 tests

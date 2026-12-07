@@ -34,6 +34,17 @@ Created through TachFactory on 4 Dec 2026 by a seller wallet that is not the gat
 | Lumen | 0xa1c2Ec201127E49a02A1a8A333C702c7D224Ab9a | 0.002 | 20 blocks | block 4885978 | 0x187bb05920726cca25305e4708deea8305bf37e422932ce73ae4a764b91c4e2c |
 | FX (Frankfurter) | 0x5335aa5e0923e45D60eD6FB712417EEC53535fB5 | 0.005 | 10 blocks | block 4885990 | 0xef1ab6dc37bf31d901a7b11c9be09c343b252067d0fd3513c81dd733142df5c6 |
 
+Two more live listings sit outside that set, because they have different terms and different sellers.
+
+| Listing | Address | Price | Promise | Lifetime and collect window | Seller | Tx |
+|---|---|---|---|---|---|---|
+| Brief (the cascade) | 0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610 | 0.0055 | 40 blocks | 120 and 120 blocks | 0xEE8Aa43236BB44423125Ad2d783a9E2b9eb9aCF8 | create 0x4bdb2bedb28eb0c374517aeec759e98acd59cf8f7fb19ab4af8637bcb5b6fb6c, bond 0xedf82c4feb5455e033ac2b214feb5834abce1c3f23428ec804c82213d9472161 |
+| fx-mirror (self-registered test) | 0x7DBE009B0b4FE1de962dbD28BA60f782785CF278 | 0.001 | 15 blocks | 30 and 30 blocks | 0x11fe03BCcf84B90d211afF4966E2584b20ad89Bb | create 0x4fac65622f53088c5f260b3424a3901a53390471a942225121c21d7563eb80fb, block 4886598 |
+
+Brief has a 0.05 tUSD8 bond, 100% compensation and a 3% fee. It buys its input from the FX listing through the gateway, so a call to it makes two tickets. See [CASCADE.md](CASCADE.md). fx-mirror was made by a throwaway seller wallet to prove self-serve registration, has 100% compensation, a 3% fee and a small bond (0.046 tUSD8 at the last read), and is shown in the app as registered by its seller. The longer windows on Brief mean a refund on it takes about five minutes to land.
+
+Source verification on Blockscout: the factory, Atlas, Lumen, FX, fx-mirror, Brief and SessionVault are all verified.
+
 The FX listing guarantees timing and the response fields only. The rate is not checked against the chain. Lumen guarantees timing and fields, not answer quality.
 
 ## Retired listings
