@@ -21,7 +21,7 @@ export function Seller() {
     if (!w.account) return [];
     const addrs = await pub.readContract({ address: FACTORY, abi: factoryAbi, functionName: "listingsOf", args: [w.account] });
     return Promise.all([...addrs].reverse().map(async (address) => {
-      const meta: ListingMeta = { id: address, name: address, address, line: "", guarantee: [], notGuaranteed: "", input: "" };
+      const meta: ListingMeta = { id: address, name: address, address, line: "", guarantee: [], notGuaranteed: "", check: "", input: "" };
       const [terms, tickets] = await Promise.all([readTerms(address), loadTickets(meta, { limit: 5, window: 3000 }).catch(() => [])]);
       return { address, terms, tickets };
     }));

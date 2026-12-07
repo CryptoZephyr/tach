@@ -85,3 +85,8 @@ The hosted gateway and all three sellers were redeployed from commit `388601d`, 
 | Transaction hash that does not exist | the seller answered 404, the gateway stamped no delivery, and the settler refunded the buyer with compensation | `0xe2adb121...0af764` |
 
 Calling a seller directly without the secret returns 401, so the sellers can no longer be used as open endpoints.
+
+## The cascade on testnet
+
+On 7 December 2026 an agent with a vault budget bought the Brief listing twice. Brief buys its exchange rate from FX through the same gateway. The first call was answered in 22.7 seconds and Brief kept 0.000335. For the second, the FX seller was switched to slow for the run, so FX missed its promise, Brief missed its own, and the agent was refunded with compensation. Brief lost 0.0005 and the four balance changes summed to zero. Ticket ids, the money table and the limits are in [CASCADE.md](CASCADE.md). The fault switch on the FX seller was on only for that run and has been removed.
+

@@ -22,6 +22,8 @@ export type ListingMeta = {
   line: string;
   guarantee: string[];
   notGuaranteed: string;
+  /// One plain phrase for what the gateway actually checks. Shown on every card so no listing looks safer than it is.
+  check: string;
   input: string;
   /// Present for listings that registered themselves. The built-in three use the page's own hints.
   fields?: { field: string; kind: "txHash" | "pair" | "text"; maxLength?: number }[];
@@ -34,6 +36,7 @@ export const LISTINGS: ListingMeta[] = [
     line: "Explains an Aevum transaction, checked against the chain.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present", "The transaction facts match the chain"],
     notGuaranteed: "Anything outside the transaction facts the gateway can check.",
+    check: "On time, and checked against the chain",
     input: "A transaction hash",
   },
   {
@@ -41,6 +44,7 @@ export const LISTINGS: ListingMeta[] = [
     line: "A model reply to a short prompt, through SERV.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present"],
     notGuaranteed: "Answer quality. A late or malformed reply is refunded. A wrong or weak reply is not.",
+    check: "On time only",
     input: "A prompt of up to 2000 characters",
   },
   {
@@ -48,6 +52,7 @@ export const LISTINGS: ListingMeta[] = [
     line: "The ECB reference exchange rate, through Frankfurter.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present"],
     notGuaranteed: "The rate itself. It is not checked against the chain.",
+    check: "On time only",
     input: "A currency pair such as USD/EUR",
   },
   {
@@ -55,6 +60,7 @@ export const LISTINGS: ListingMeta[] = [
     line: "A one-line exchange-rate brief from an agent that buys the rate through Tach itself.",
     guarantee: ["Answer arrives within the promise", "Every promised field is present", "If Brief's own supplier is late, Brief is paid back and you are refunded"],
     notGuaranteed: "The rate itself. It comes from the FX listing and is not checked against the chain.",
+    check: "On time, and its supplier is held to a promise too",
     input: "A currency pair such as USD/EUR",
   },
 ];

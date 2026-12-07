@@ -44,14 +44,14 @@ export function Landing() {
       </section>
 
       <section className="block"><span className="label">Pick a call</span>
-        <h2 className="sec">Three calls you can buy today.</h2>
+        <h2 className="sec">Calls you can buy today.</h2>
         <div className="grid three">
           {LISTINGS.map((l, i) => { const t = terms.data?.[i]; return (
             <a key={l.id} className="product" href={`#/listing/${l.id}`}>
               <h3>{l.name}</h3>
               <p>{l.line}</p>
               <div className="price">{t ? tusd(t.price) : "..."} <span>tUSD8 per call</span></div>
-              <dl className="kv mono"><dt>Answer within</dt><dd>{t ? span(t.promise) : "..."}</dd><dt>If late</dt><dd>{t ? `refund + ${t.compBps / 100}%` : "..."}</dd></dl>
+              <dl className="kv mono"><dt>Checked</dt><dd>{l.check}</dd><dt>Answer within</dt><dd>{t ? span(t.promise) : "..."}</dd><dt>If late</dt><dd>{t ? `refund + ${t.compBps / 100}%` : "..."}</dd></dl>
               <span className="more">Open this call</span>
             </a>); })}
         </div>

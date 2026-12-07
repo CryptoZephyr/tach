@@ -269,6 +269,7 @@ export function metaFromGateway(g: GatewayListing): ListingMeta {
     id: g.id, name: g.id, address: g.address, line: g.description, registered: true, fields: g.inputRules,
     guarantee: ["Answer arrives within the promise", `Every promised field is present: ${g.responseFields.join(", ")}`],
     notGuaranteed: "Everything else. The gateway checks the timing and that the promised fields are there. It does not judge whether the content is right.",
+    check: "On time only",
     input: g.inputRules.map((x) => x.field).join(", "),
   };
 }

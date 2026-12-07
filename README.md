@@ -133,9 +133,13 @@ Across the six cases the buyer ended up 0.003 tUSD8 ahead: four compensations of
 - **200-call soak, last run on the timelocked contracts:** 4 calls at a time against a 10 block promise. 170 on time (85%), 170 paid, 30 refunded, 0 stuck, 0 errors. Every on-time call was paid and every late call was refunded.
 - **What the soaks found:** the first run on the new contracts refunded 95 tickets that were delivered on time, because the settler handled tickets one at a time. The second refunded the first 35 after a start, because a new scan blocked it. Both are fixed, and all three runs are in [docs/PROOF.md](docs/PROOF.md). An earlier soak on the previous contracts found a stamping throughput limit that is also fixed.
 - **Live on production:** three calls through the hosted gateway were answered on time, a fresh seller registered itself and was served, and the newest stamp verifies with both signatures, the post-quantum one on chain.
-- **Tests:** 57 contract tests pass (2 skipped), 53 gateway tests pass.
+- **Tests:** 57 contract tests pass (2 skipped), 59 gateway tests pass.
 
 Read the details, including what went wrong first, in [docs/PROOF.md](docs/PROOF.md).
+
+## Guarantees that chain
+
+A seller can be an agent that buys its own inputs through Tach. The Brief listing does this: it buys an exchange rate from FX before it answers. When FX is late, FX's bond pays Brief, Brief misses its own promise, and Brief's bond pays the buyer. On testnet the middle agent lost 0.0005 on a miss and not the 0.0055 it would have owed alone. The two live runs, the money at every hop and the limits are in [docs/CASCADE.md](docs/CASCADE.md).
 
 ## Deployments
 
@@ -148,6 +152,7 @@ Aevum testnet, chain 44005. RPC `https://rpc-test.qday.info`, explorer `https://
 | SessionVault | [`0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf`](https://explorer-test.qday.info/address/0xcEC46BB0D4A380955d451DBcb3412887924c6Ebf) | [`0xb92912b291d145f9b45a6aebddd9dd03bbac3271d496ddfccd268a7c4bcab80c`](https://explorer-test.qday.info/tx/0xb92912b291d145f9b45a6aebddd9dd03bbac3271d496ddfccd268a7c4bcab80c) |
 | Atlas listing | [`0x67f73d1fCdbE4539B8560079B08A6AfDD55Bb53A`](https://explorer-test.qday.info/address/0x67f73d1fCdbE4539B8560079B08A6AfDD55Bb53A) | [`0xca301a1be5fc0de1655b01dc82aa3ce3ce69959f18f24820d9d5b008c800f754`](https://explorer-test.qday.info/tx/0xca301a1be5fc0de1655b01dc82aa3ce3ce69959f18f24820d9d5b008c800f754) |
 | Lumen listing | [`0xa1c2Ec201127E49a02A1a8A333C702c7D224Ab9a`](https://explorer-test.qday.info/address/0xa1c2Ec201127E49a02A1a8A333C702c7D224Ab9a) | [`0x187bb05920726cca25305e4708deea8305bf37e422932ce73ae4a764b91c4e2c`](https://explorer-test.qday.info/tx/0x187bb05920726cca25305e4708deea8305bf37e422932ce73ae4a764b91c4e2c) |
+| Brief listing | [`0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610`](https://explorer-test.qday.info/address/0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610) | [`0x4bdb2bedb28eb0c374517aeec759e98acd59cf8f7fb19ab4af8637bcb5b6fb6c`](https://explorer-test.qday.info/tx/0x4bdb2bedb28eb0c374517aeec759e98acd59cf8f7fb19ab4af8637bcb5b6fb6c) |
 | FX listing | [`0x5335aa5e0923e45D60eD6FB712417EEC53535fB5`](https://explorer-test.qday.info/address/0x5335aa5e0923e45D60eD6FB712417EEC53535fB5) | [`0xef1ab6dc37bf31d901a7b11c9be09c343b252067d0fd3513c81dd733142df5c6`](https://explorer-test.qday.info/tx/0xef1ab6dc37bf31d901a7b11c9be09c343b252067d0fd3513c81dd733142df5c6) |
 
 The transaction column shows the deployment for the factory and vault, and the `createListing` call for each listing. The listings are owned by their own seller wallet, `0xA6E4dA59AC5Aa505d0A3E0D2a2Fec6f8F5F1EcE5`, which is not the gateway wallet. The lab listing used for the proof runs is in [docs/PROOF.md](docs/PROOF.md) with its own transactions.
@@ -160,7 +165,7 @@ Full addresses, creation transactions and the retired development listings are i
 | --- | --- |
 | `contracts/` | Foundry project: `CallGuarantee` (escrow, bond, stamps, collect, refund), `TachFactory`, `SessionVault` |
 | `gateway/` | The witness: quote, buy, stamp, forward, check, prove and settle. Also the faucet. Lab tools are in `gateway/test/lab/` |
-| `sellers/` | Three sample sellers: Atlas (chain lookup), Lumen (model reply), FX (exchange rate) |
+| `sellers/` | Four sample sellers: Atlas (chain lookup), Lumen (model reply), FX (exchange rate) and Brief, an agent that buys the rate through Tach before it answers |
 | `agent/` | A small SDK: `ask({ listing, input, account })` buys one guaranteed call |
 | `app/` | The website: Start walkthrough, calls, live numbers, agent budgets, seller portal |
 | `docs/` | Architecture, threat model, proof, demo script, deployments, brand |
@@ -174,7 +179,7 @@ cd tach
 # contracts, 57 tests (2 skipped)
 (cd contracts && forge test)
 
-# gateway unit tests, 53 tests
+# gateway unit tests, 59 tests
 (cd gateway && npm ci && npm test)
 
 # the site
@@ -197,6 +202,8 @@ Keys come only from environment variables. Nothing writes a key to a file.
 | `FAUCET_PRIVATE_KEY`, `FAUCET_AMOUNT`, `FAUCET_PER_IP_PER_DAY` | gateway | The free test tUSD8 faucet |
 | `AGENT_PRIVATE_KEY`, `GATEWAY_URL` | agent examples | The buyer key and the gateway the example agent calls |
 | `ALLOW_FAULT_CONTROL`, `FAULT`, `SLOW_MS` | sellers | Fault injection for the lab runs only |
+| `BRIEF_LISTING`, `BRIEF_SELLER_URL`, `BRIEF_SELLER_TIMEOUT_MS` | gateway | Serves the Brief listing. The timeout defaults to 28 seconds because Brief makes a whole Tach purchase before it answers |
+| `BRIEF_PRIVATE_KEY`, `GATEWAY_URL`, `UPSTREAM_LISTING` | Brief seller | The wallet Brief buys its inputs with, the gateway it buys through, and the listing it buys from (default `fx`) |
 
 ## Honest limits
 

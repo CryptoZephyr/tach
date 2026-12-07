@@ -29,6 +29,7 @@ export function Listing({ id }: { id: string }) {
             <div className="plate">
               <dl className="kv mono">
                 <dt>Price</dt><dd>{tusd(t.price)} tUSD8</dd>
+                <dt>Checked</dt><dd>{meta.check}</dd>
                 <dt>Answer within</dt><dd>{span(t.promise)}</dd>
                 <dt>If late</dt><dd>refund + {t.compBps / 100}%</dd>
                 <dt>Input</dt><dd>{meta.input}</dd>
