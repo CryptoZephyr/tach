@@ -57,7 +57,7 @@ export function TryCall({ meta, terms }: { meta: ListingMeta; terms: Terms }) {
 
   useEffect(() => { setValues(Object.fromEntries(fieldsOf(meta).map((f) => [f.field, f.sample]))); setPhase("idle"); setRes(null); }, [meta.id]);
   useEffect(() => { let live = true; setReady(null); const t = () => listingReady(meta.id).then((ok) => live && setReady(ok)); t(); const i = setInterval(t, 4000); return () => { live = false; clearInterval(i); }; }, [meta.id]);
-  useEffect(() => { if (onChain) tokenBalance(w.account!).then(setBal).catch(() => {}); }, [onChain, w.account, phase]);
+  useEffect(() => { if (onChain) tokenBalance(w.account!).then(setBal).catch(() => {}); }, [onChain, w.account, phase, settled]);
   useEffect(() => () => clearInterval(poll.current), []);
 
   const follow = (listing: `0x${string}`, id: Hex) => {
