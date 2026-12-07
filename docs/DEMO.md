@@ -42,7 +42,7 @@ Everything the seller could do wrong ends the same way: a missing field, a lying
 
 ## 6. Check it on the chain
 
-Every contract is verified on the explorer. The addresses are in [DEPLOYMENTS.md](DEPLOYMENTS.md). On a listing's page on https://explorer-test.qday.info you can see the `Bought`, `Collected` and `Refunded` events for each call.
+Every contract is live on the explorer, and the SessionVault source is verified there. The listing and factory source is in this repo under `contracts/src`. The addresses are in [DEPLOYMENTS.md](DEPLOYMENTS.md). On a listing's page on https://explorer-test.qday.info you can see the `Bought`, `Collected` and `Refunded` events for each call.
 
 ## 7. Call it from code
 
