@@ -8,8 +8,8 @@ Brief sells a one-line exchange-rate brief. To write it, Brief buys the rate fro
 
 | Hop | Buyer | Seller | Price | Promise | If late |
 |-----|-------|--------|-------|---------|---------|
-| 1 | a buyer agent with a vault budget | Brief | 0.0055 tUSD8 | 40 seconds | refund + 100% from Brief's bond |
-| 2 | Brief | FX | 0.0050 tUSD8 | 10 seconds | refund + 100% from FX's bond |
+| 1 | a buyer agent with a vault budget | Brief | 0.0055 tUSD8 | about 40 seconds (40 blocks) | refund + 100% from Brief's bond |
+| 2 | Brief | FX | 0.0050 tUSD8 | about 10 seconds (10 blocks) | refund + 100% from FX's bond |
 
 Brief's listing is [`0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610`](https://explorer-test.qday.info/address/0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610). It was made through the factory by its own wallet, which is not the gateway wallet. It is created in [`0x4bdb2bed...b5b6fb6c`](https://explorer-test.qday.info/tx/0x4bdb2bedb28eb0c374517aeec759e98acd59cf8f7fb19ab4af8637bcb5b6fb6c) and bonded in [`0xedf82c4f...9472161`](https://explorer-test.qday.info/tx/0xedf82c4feb5455e033ac2b214feb5834abce1c3f23428ec804c82213d9472161).
 
