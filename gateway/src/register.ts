@@ -12,7 +12,7 @@ import type { Store } from "./store.ts";
 export const MAX_REGISTERED = 50;
 const ID = /^[a-z][a-z0-9-]{2,23}$/;
 const FIELD = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
-const RESERVED = new Set(["atlas", "lumen", "fx"]);
+const RESERVED = new Set(["atlas", "lumen", "fx", "brief"]);
 
 export type RegistrationRequest = {
   listing: string;

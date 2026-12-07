@@ -33,6 +33,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const atlas = addr("ATLAS_LISTING", env.ATLAS_LISTING);
   const lumen = addr("LUMEN_LISTING", env.LUMEN_LISTING);
   const fx = addr("FX_LISTING", env.FX_LISTING);
+  const brief = addr("BRIEF_LISTING", env.BRIEF_LISTING);
   if (atlas) {
     registry.atlas = {
       id: "atlas",
@@ -65,6 +66,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       responseFields: ["base", "quote", "rate", "date"],
       sellerUrl: env.FX_SELLER_URL ?? "http://127.0.0.1:8803/answer",
       sellerTimeoutMs: Number(env.FX_SELLER_TIMEOUT_MS ?? 8000),
+    };
+  }
+  if (brief) {
+    registry.brief = {
+      id: "brief",
+      address: brief,
+      description: "A written exchange-rate brief from an agent that buys the rate through Tach. If its own supplier is late, Brief is paid back and you are refunded",
+      inputRules: [{ field: "pair", kind: "pair" }],
+      responseFields: ["pair", "rate", "date", "brief", "upstreamTicket"],
+      sellerUrl: env.BRIEF_SELLER_URL ?? "http://127.0.0.1:8834/answer",
+      // Brief runs a whole Tach purchase before it answers, so it gets longer than the single-hop sellers.
+      sellerTimeoutMs: Number(env.BRIEF_SELLER_TIMEOUT_MS ?? 28000),
     };
   }
   return {

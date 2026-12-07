@@ -20,7 +20,7 @@ export type AskResult =
 
 export type AskOptions = {
   gatewayUrl: string;
-  listing: "atlas" | "lumen" | "fx";
+  listing: "atlas" | "lumen" | "fx" | "brief";
   input: Record<string, string>;
   account: PrivateKeyAccount;
   fetchImpl?: typeof fetch;

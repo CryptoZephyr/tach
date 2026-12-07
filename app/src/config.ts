@@ -50,5 +50,12 @@ export const LISTINGS: ListingMeta[] = [
     notGuaranteed: "The rate itself. It is not checked against the chain.",
     input: "A currency pair such as USD/EUR",
   },
+  {
+    id: "brief", name: "Brief", address: "0x2baAB2f8d8B146Ffa7Dd9eF92e43B37bbEa89610",
+    line: "A one-line exchange-rate brief from an agent that buys the rate through Tach itself.",
+    guarantee: ["Answer arrives within the promise", "Every promised field is present", "If Brief's own supplier is late, Brief is paid back and you are refunded"],
+    notGuaranteed: "The rate itself. It comes from the FX listing and is not checked against the chain.",
+    input: "A currency pair such as USD/EUR",
+  },
 ];
 export const byId = (id: string) => LISTINGS.find((l) => l.id === id);
